@@ -1,6 +1,7 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import env from '../config/env.js';
+import connectDB from '../config/db.js';
 
 const router = express.Router();
 
@@ -16,10 +17,24 @@ const DB_STATES = {
  * @desc    API Health check and system status
  * @access  Public
  */
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
+  let pingSucceeded = false;
+
+  try {
+    await connectDB();
+
+    // A readyState of "connected" is useful, but an admin ping also proves
+    // the function can currently communicate with the selected MongoDB server.
+    await mongoose.connection.db.admin().ping();
+    pingSucceeded = true;
+  } catch (error) {
+    // Details are logged by connectDB after URI credentials are redacted.
+    console.error('[HEALTH CHECK] Database connectivity check failed.');
+  }
+
   const readyState = mongoose.connection.readyState;
   const dbStatus = DB_STATES[readyState] || 'unknown';
-  const isDbHealthy = readyState === 1;
+  const isDbHealthy = readyState === 1 && pingSucceeded;
 
   res.status(isDbHealthy ? 200 : 503).json({
     success: isDbHealthy,
@@ -31,9 +46,7 @@ router.get('/', (req, res) => {
     database: {
       status: dbStatus,
       readyState,
-      isAtlas: (mongoose.connection.host || '').includes('mongodb.net'),
-      host: mongoose.connection.host || 'none',
-      name: mongoose.connection.name || 'none',
+      reachable: isDbHealthy,
     },
     razorpayConfigured: Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && !env.RAZORPAY_KEY_ID.includes('placeholder')),
   });

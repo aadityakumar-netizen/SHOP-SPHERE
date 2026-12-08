@@ -4,11 +4,17 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 import env from './config/env.js';
+import connectDB from './config/db.js';
 import apiRouter from './routes/index.js';
 import notFound from './middleware/notFound.js';
 import errorHandler from './middleware/errorHandler.js';
 
 const app = express();
+
+// Vercel places exactly one managed reverse-proxy hop in front of a Function.
+// Trust only that hop so express-rate-limit can use the client address, while
+// local development and arbitrary multi-proxy headers remain untrusted.
+app.set('trust proxy', process.env.VERCEL === '1' ? 1 : false);
 
 // Security HTTP headers
 app.use(helmet());
@@ -82,6 +88,25 @@ app.use(
 
 // Parse URL-encoded bodies
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+
+// The Vercel entry point imports this module directly, bypassing server.js.
+// Gate API requests on the shared connection promise so no controller can run
+// a buffered Mongoose operation before MongoDB is ready. Health performs its
+// own connection check so it can return a truthful 503 instead of an error.
+app.use('/api/v1', async (req, res, next) => {
+  if (req.path === '/health') {
+    return next();
+  }
+
+  try {
+    await connectDB();
+    return next();
+  } catch (error) {
+    const unavailableError = new Error('Database is temporarily unavailable. Please retry shortly.');
+    unavailableError.statusCode = 503;
+    return next(unavailableError);
+  }
+});
 
 // Mount Versioned API Routes
 app.use('/api/v1', apiRouter);

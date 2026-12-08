@@ -34,15 +34,24 @@ if (INSECURE_JWT_FALLBACKS.includes(rawJwtSecret)) {
   );
 }
 
-if (!process.env.MONGODB_URI) {
-  console.warn('[WARN] Missing MONGODB_URI environment variable. Using fallback for development.');
+const rawMongoUri = (process.env.MONGODB_URI || '').trim();
+const nodeEnv = process.env.NODE_ENV || 'development';
+
+if (!rawMongoUri) {
+  console.warn(
+    nodeEnv === 'production'
+      ? '[WARN] Missing MONGODB_URI environment variable. Database requests will return 503 until it is configured.'
+      : '[WARN] Missing MONGODB_URI environment variable. Using local development fallback.'
+  );
 }
 
 export const env = {
   PORT: parseInt(process.env.PORT, 10) || 5000,
-  NODE_ENV: process.env.NODE_ENV || 'development',
+  NODE_ENV: nodeEnv,
   CLIENT_URL: process.env.CLIENT_URL ? process.env.CLIENT_URL.trim() : 'http://localhost:5173',
-  MONGODB_URI: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/shopsphere',
+  // Preserve the local development fallback, but never make a production
+  // serverless function attempt to connect to its own ephemeral localhost.
+  MONGODB_URI: rawMongoUri || (nodeEnv === 'production' ? '' : 'mongodb://127.0.0.1:27017/shopsphere'),
   JWT_SECRET: rawJwtSecret,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   RAZORPAY_KEY_ID: (process.env.RAZORPAY_KEY_ID || '').trim(),

@@ -1,31 +1,62 @@
 import mongoose from 'mongoose';
 import env from './env.js';
 
+// Module scope is reused by warm Vercel function instances. Keeping the
+// in-flight promise here prevents concurrent requests from opening competing
+// MongoDB connections during a cold start.
+let connectionPromise = null;
+
+const getSafeDatabaseErrorMessage = (error) =>
+  String(error?.message || 'Unknown database connection error').replace(
+    /mongodb(?:\+srv)?:\/\/[^@\s]+@/gi,
+    'mongodb://<credentials>@'
+  );
+
 /**
- * Connect to MongoDB (Atlas or Local)
+ * Connect to MongoDB (Atlas or Local).
+ *
+ * The resolved Mongoose instance and the in-flight promise are both reused.
+ * Failures clear the cached promise so a later request can retry; they are
+ * deliberately rethrown for the caller to turn into an HTTP response.
  */
 export const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(env.MONGODB_URI, {
-      autoIndex: true, // Automatically build indexes in development
+  if (mongoose.connection.readyState === 1) {
+    return mongoose;
+  }
+
+  if (connectionPromise) {
+    return connectionPromise;
+  }
+
+  if (!env.MONGODB_URI) {
+    throw new Error('MONGODB_URI is not configured.');
+  }
+
+  connectionPromise = mongoose
+    .connect(env.MONGODB_URI, {
+      autoIndex: true, // Preserve existing index-creation behavior
+    })
+    .then((conn) => {
+      const isAtlas = conn.connection.host.includes('mongodb.net');
+      console.log(
+        `[DATABASE] Connected successfully to ${isAtlas ? 'MongoDB Atlas' : 'Local MongoDB'}: ${conn.connection.host}/${conn.connection.name}`
+      );
+      return conn;
+    })
+    .catch((error) => {
+      connectionPromise = null;
+      console.error(
+        `[DATABASE ERROR] Failed to connect to MongoDB: ${getSafeDatabaseErrorMessage(error)}`
+      );
+      throw error;
     });
 
-    const isAtlas = conn.connection.host.includes('mongodb.net');
-    console.log(
-      `[DATABASE] Connected successfully to ${isAtlas ? 'MongoDB Atlas' : 'Local MongoDB'}: ${conn.connection.host}/${conn.connection.name}`
-    );
-
-    return conn;
-  } catch (error) {
-    console.error(`[DATABASE ERROR] Failed to connect to MongoDB: ${error.message}`);
-    console.error('Make sure your MONGODB_URI in server/.env is valid and your IP is whitelisted on MongoDB Atlas.');
-    // In production we exit on startup failure, in dev we can exit with 1
-    process.exit(1);
-  }
+  return connectionPromise;
 };
 
 // Monitor connection events
 mongoose.connection.on('disconnected', () => {
+  connectionPromise = null;
   console.warn('[DATABASE WARN] MongoDB disconnected. Attempting reconnection...');
 });
 
