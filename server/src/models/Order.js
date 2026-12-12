@@ -178,6 +178,19 @@ const orderSchema = new mongoose.Schema(
       sparse: true,
       index: true,
     },
+    // Server-side, short-lived lock used only while a Razorpay order is being
+    // initialized. select:false keeps this implementation detail out of API
+    // order responses and user-visible order history.
+    razorpayOrderInitializationLock: {
+      type: String,
+      select: false,
+      index: true,
+    },
+    razorpayOrderInitializationLockExpiresAt: {
+      type: Date,
+      select: false,
+      index: true,
+    },
     razorpayPaymentId: {
       type: String,
       sparse: true,

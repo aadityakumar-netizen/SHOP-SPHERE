@@ -10,6 +10,32 @@ import {
   verifyPaymentSignature,
   verifyWebhookSignature,
 } from '../config/razorpay.js';
+import {
+  getSafeRazorpayErrorDetails,
+  initializeRazorpayOrder,
+} from '../services/razorpayOrderInitialization.service.js';
+
+const sendRazorpayInitializationResponse = ({
+  res,
+  order,
+  razorpayOrderId,
+  user,
+  isConfigured,
+}) =>
+  res.status(200).json({
+    success: true,
+    keyId: env.RAZORPAY_KEY_ID ? env.RAZORPAY_KEY_ID.trim() : '',
+    razorpayOrderId,
+    amount: order.totalAmountPaise,
+    currency: 'INR',
+    orderId: order._id,
+    isConfigured,
+    customer: {
+      name: user.name,
+      email: user.email,
+      phone: order.shippingAddress.phone,
+    },
+  });
 
 /**
  * @route   POST /api/v1/payments/create-order
@@ -71,28 +97,53 @@ export const createRazorpayOrder = async (req, res, next) => {
     }
 
     let razorpayOrderId;
-    const hasLiveKeys = isRazorpayConfigured();
+    let paymentOrder = order;
+    const isConfigured = isRazorpayConfigured();
 
-    if (hasLiveKeys) {
+    if (isConfigured) {
       try {
-        // Use official Razorpay SDK instance
         const razorpay = getRazorpayInstance();
-        const rzpOrder = await razorpay.orders.create({
-          amount: order.totalAmountPaise, // Integer paise
-          currency: 'INR',
-          receipt: `receipt_${order._id.toString().slice(-8)}`,
-          notes: {
-            mongoOrderId: order._id.toString(),
-            userEmail: req.user.email,
-          },
+        const initialization = await initializeRazorpayOrder({
+          order,
+          OrderModel: Order,
+          razorpay,
+          userEmail: req.user.email,
         });
-        razorpayOrderId = rzpOrder.id;
-        console.log(`[RAZORPAY SUCCESS] Real Test Order created on Razorpay API: ${razorpayOrderId} (${order.totalAmountPaise} paise)`);
+
+        if (initialization.state === 'in_progress') {
+          return res.status(409).json({
+            success: false,
+            code: 'PAYMENT_INITIALIZATION_IN_PROGRESS',
+            message: 'Payment initialization is already in progress. Please retry shortly.',
+          });
+        }
+
+        if (initialization.state === 'unavailable') {
+          return res.status(409).json({
+            success: false,
+            code: 'PAYMENT_INITIALIZATION_UNAVAILABLE',
+            message: 'Payment initialization could not be completed. Refresh the order and retry.',
+          });
+        }
+
+        paymentOrder = initialization.order;
+        razorpayOrderId = initialization.razorpayOrderId;
+        console.log(
+          `[RAZORPAY SUCCESS] ${initialization.state} Test Order ${razorpayOrderId} (${paymentOrder.totalAmountPaise} paise)`
+        );
       } catch (sdkError) {
-        console.error('[RAZORPAY SDK ERROR] Failed to create order via Razorpay API:', sdkError.message);
+        const diagnostic = getSafeRazorpayErrorDetails(sdkError);
+        console.error('[RAZORPAY SDK ERROR] Order initialization failed:', {
+          orderId: order._id.toString(),
+          statusCode: diagnostic.statusCode,
+          code: diagnostic.code || 'UNKNOWN_GATEWAY_ERROR',
+          description: diagnostic.description || 'No gateway description provided.',
+          reason: diagnostic.reason || 'No gateway reason provided.',
+        });
         return res.status(502).json({
           success: false,
-          message: `Razorpay API rejected order creation: ${sdkError.message}`,
+          code: diagnostic.code || 'RAZORPAY_ORDER_CREATION_FAILED',
+          message: 'Razorpay could not initialize this payment. Please retry shortly.',
         });
       }
     } else {
@@ -101,23 +152,19 @@ export const createRazorpayOrder = async (req, res, next) => {
       console.log(`[RAZORPAY TEST] Using local Test Mode order identifier: ${razorpayOrderId} (${order.totalAmountPaise} paise)`);
     }
 
-    // Save razorpayOrderId on MongoDB order
-    order.razorpayOrderId = razorpayOrderId;
-    await order.save();
+    // The configured-gateway path persists the ID atomically with its lock.
+    // Keep the local placeholder path unchanged for development simulation.
+    if (!isConfigured) {
+      order.razorpayOrderId = razorpayOrderId;
+      await order.save();
+    }
 
-    res.status(200).json({
-      success: true,
-      keyId: env.RAZORPAY_KEY_ID ? env.RAZORPAY_KEY_ID.trim() : '',
+    return sendRazorpayInitializationResponse({
+      res,
+      order: paymentOrder,
       razorpayOrderId,
-      amount: order.totalAmountPaise,
-      currency: 'INR',
-      orderId: order._id,
-      isConfigured: hasLiveKeys,
-      customer: {
-        name: req.user.name,
-        email: req.user.email,
-        phone: order.shippingAddress.phone,
-      },
+      user: req.user,
+      isConfigured,
     });
   } catch (error) {
     next(error);
