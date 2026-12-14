@@ -57,6 +57,9 @@ export const env = {
   RAZORPAY_KEY_ID: (process.env.RAZORPAY_KEY_ID || '').trim(),
   RAZORPAY_KEY_SECRET: (process.env.RAZORPAY_KEY_SECRET || '').trim(),
   RAZORPAY_WEBHOOK_SECRET: (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim(),
+  RESEND_API_KEY: (process.env.RESEND_API_KEY || '').trim(),
+  EMAIL_FROM: (process.env.EMAIL_FROM || '').trim(),
+  EMAIL_REPLY_TO: (process.env.EMAIL_REPLY_TO || '').trim(),
 };
 
 export default env;

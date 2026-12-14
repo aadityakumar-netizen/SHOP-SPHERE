@@ -160,6 +160,13 @@ JWT_EXPIRES_IN=7d
 RAZORPAY_KEY_ID=rzp_test_placeholder_key_id
 RAZORPAY_KEY_SECRET=placeholder_key_secret
 RAZORPAY_WEBHOOK_SECRET=placeholder_webhook_secret
+
+# Transactional email through Resend (backend-only; never use VITE_ prefixes)
+RESEND_API_KEY=re_placeholder
+# Initial restricted testing sender (only the Resend account owner's inbox).
+# Replace before emailing customers.
+EMAIL_FROM=ShopSphere <onboarding@resend.dev>
+EMAIL_REPLY_TO=
 ```
 
 ### Client (`client/.env`)
@@ -284,6 +291,6 @@ For a full enterprise production release beyond the placement portfolio scope:
 1. **Live Mode Transition**: Replace Test Mode keys with Razorpay Live credentials and register a production webhook URL with SSL.
 2. **Image CDN Hosting**: Replace direct Unsplash URLs with Cloudinary, AWS S3, or Cloudflare Images for client image uploads.
 3. **Redis Caching**: Cache product catalogue listings and category queries in Redis with cache invalidation on product updates.
-4. **Email/SMS Notifications**: Integrate SendGrid or Nodemailer + Twilio to dispatch transactional order confirmation emails and SMS shipping tracking links.
+4. **Email/SMS Notifications**: Resend provides transactional order-confirmation acceptance tracking; add Resend delivery webhooks and an SMS provider for delivery/bounce and shipping updates.
 5. **CSRF & Refresh Token Rotation**: Implement HTTP-only cookies with rotating refresh tokens for enhanced session security.
 

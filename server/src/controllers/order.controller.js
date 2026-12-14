@@ -1,8 +1,7 @@
 ﻿import mongoose from 'mongoose';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
-import User from '../models/User.js';
-import { sendOrderConfirmationEmail } from '../services/email.service.js';
+import { requestOrderConfirmationEmail } from '../services/orderConfirmation.service.js';
 
 /**
  * Helper to calculate shipping fee in paise
@@ -265,29 +264,19 @@ if (!['razorpay', 'cod', 'demo'].includes(paymentMethod)) {
   paymentStatus: 'pending',
 });
 
-    // Send confirmation email immediately for Cash on Delivery orders only.
-    // Email failures must not undo a successfully created order.
+    // COD is eligible immediately. The shared service records failures without
+    // changing the successfully created order or its stock reservation.
     if (paymentMethod === 'cod') {
       try {
-        const user = await User.findById(req.user._id).select('name email');
-
-        if (user?.email) {
-          await sendOrderConfirmationEmail({
-            to: user.email,
-            customerName: order.shippingAddress.fullName || user.name,
-            orderId: order._id.toString(),
-            orderItems: order.orderItems,
-            totalAmountPaise: order.totalAmountPaise,
-            paymentMethod: 'Cash on Delivery (COD)',
-            paymentStatus: 'pending',
-            shippingAddress: order.shippingAddress,
-          });
-          console.log('COD order confirmation email sent:', order._id.toString());
-        } else {
-          console.warn('COD order created, but the customer email was not found.');
-        }
-      } catch (emailError) {
-        console.error('COD order created, but confirmation email failed:', emailError.message);
+        await requestOrderConfirmationEmail({
+          orderId: order._id.toString(),
+          source: 'cod_order_created',
+        });
+      } catch {
+        // Final safety net: confirmation delivery must never undo a COD order.
+        console.error(
+          `[ORDER EMAIL] COD confirmation workflow failed safely for order ${order._id}.`
+        );
       }
     }
 
@@ -305,6 +294,55 @@ if (!['razorpay', 'cod', 'demo'].includes(paymentMethod)) {
         }).catch((err) => console.error('Failed to restore stock:', err));
       }
     }
+    next(error);
+  }
+};
+
+/**
+ * @route   POST /api/v1/orders/:id/retry-confirmation-email
+ * @desc    Safely retry a pending or failed confirmation email
+ * @access  Private (Order owner/Admin)
+ */
+export const retryOrderConfirmationEmail = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid order ID format.',
+      });
+    }
+
+    const order = await Order.findById(id);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found.',
+      });
+    }
+
+    const isOwner = String(order.user) === String(req.user._id);
+    const isAdmin = req.user.role === 'admin';
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied. You do not own this order.',
+      });
+    }
+
+    const emailResult = await requestOrderConfirmationEmail({
+      orderId: order._id.toString(),
+      source: 'customer_retry',
+    });
+
+    return res.status(200).json({
+      success: true,
+      emailAccepted: emailResult.accepted,
+      message: emailResult.accepted
+        ? 'Order confirmation has been accepted by the email provider.'
+        : 'No new confirmation email was accepted. The order may be ineligible, already confirmed, or temporarily rate-limited for retry.',
+    });
+  } catch (error) {
     next(error);
   }
 };

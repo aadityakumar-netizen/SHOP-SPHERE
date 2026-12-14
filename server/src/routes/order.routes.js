@@ -5,6 +5,7 @@ import {
   getOrderById,
   validateCart,
   cancelOrder,
+  retryOrderConfirmationEmail,
 } from '../controllers/order.controller.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -16,6 +17,7 @@ router.post('/validate-cart', validateCart);
 // Protected customer order routes
 router.post('/', requireAuth, createOrder);
 router.get('/my', requireAuth, getMyOrders);
+router.post('/:id/retry-confirmation-email', requireAuth, retryOrderConfirmationEmail);
 router.get('/:id', requireAuth, getOrderById);
 router.patch('/:id/cancel', requireAuth, cancelOrder);
 

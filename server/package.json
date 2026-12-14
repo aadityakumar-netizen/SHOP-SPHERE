@@ -12,6 +12,7 @@
     "test:payment": "node tests/payment.test.js",
     "test:price": "node tests/oneRupeePricing.test.js",
     "test:security": "node tests/securityRemediation.test.js",
+    "test:email": "node --test tests/orderConfirmation.service.test.js tests/emailTrigger.controller.test.js",
     "migrate:prices": "node scripts/updateProductPrices.js",
     "cancel:test-order": "node scripts/cancelTestOrder.js"
   },
@@ -34,7 +35,6 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.12.1",
     "morgan": "^1.10.0",
-    "nodemailer": "^10.2.1",
     "razorpay": "^2.9.6",
     "resend": "^6.34.1"
   },

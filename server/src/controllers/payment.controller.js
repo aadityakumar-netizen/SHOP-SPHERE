@@ -1,8 +1,7 @@
 import mongoose from 'mongoose';
 import Order from '../models/Order.js';
 import WebhookEvent from '../models/WebhookEvent.js';
-import User from '../models/User.js';
-import { sendOrderConfirmationEmail } from '../services/email.service.js';
+import { requestOrderConfirmationEmail } from '../services/orderConfirmation.service.js';
 import env from '../config/env.js';
 import {
   isRazorpayConfigured,
@@ -218,8 +217,20 @@ export const verifyPayment = async (req, res, next) => {
       });
     }
 
-    // Idempotency: If already paid, return success without duplicate updates
+    // If a webhook settled this order first, this is also a safe opportunity to
+    // retry a previously failed confirmation. The service itself is idempotent.
     if (order.paymentStatus === 'paid') {
+      try {
+        await requestOrderConfirmationEmail({
+          orderId: order._id.toString(),
+          source: 'razorpay_browser_verification_retry',
+        });
+      } catch {
+        console.error(
+          `[ORDER EMAIL] Razorpay retry workflow failed safely for order ${order._id}.`
+        );
+      }
+
       return res.status(200).json({
         success: true,
         verificationStatus: 'already_paid',
@@ -297,31 +308,16 @@ export const verifyPayment = async (req, res, next) => {
     await order.save();
 
     console.log(`[PAYMENT VERIFIED SUCCESS] Order #${order._id} verified and marked as PAID (Payment ID: ${razorpayPaymentId})`);
-    // Send confirmation email after successful payment verification.
-    // Email failures must not interrupt checkout.
+    // Email acceptance is tracked separately and cannot interrupt checkout.
     try {
-      const customer = await User.findById(order.user).select('name email');
-
-      if (customer?.email) {
-        const emailResult = await sendOrderConfirmationEmail({
-          to: customer.email,
-          customerName: customer.name,
-          orderId: order._id.toString(),
-          orderItems: order.orderItems,
-          totalAmountPaise: order.totalAmountPaise,
-          paymentMethod: 'Razorpay',
-          paymentStatus: 'paid',
-          shippingAddress: order.shippingAddress,
-        });
-
-        if (!emailResult.sent) {
-          console.warn('[EMAIL] Confirmation email was not sent:', emailResult.reason);
-        }
-      } else {
-        console.warn('[EMAIL] Customer email not found for order:', order._id);
-      }
-    } catch (emailError) {
-      console.error('[EMAIL] Confirmation email failed:', emailError.message);
+      await requestOrderConfirmationEmail({
+        orderId: order._id.toString(),
+        source: 'razorpay_browser_verification',
+      });
+    } catch {
+      console.error(
+        `[ORDER EMAIL] Razorpay confirmation workflow failed safely for order ${order._id}.`
+      );
     }
 
     res.status(200).json({
@@ -499,6 +495,22 @@ export const handleWebhook = async (req, res, next) => {
           targetOrder.paidAt = new Date();
           await targetOrder.save();
           console.log(`[WEBHOOK SUCCESS] Order #${targetOrder._id} marked as PAID via webhook event: ${eventType}`);
+        }
+
+        // A signed payment capture can arrive before the browser verification.
+        // The shared service atomically prevents a later verification from
+        // sending a duplicate confirmation.
+        if (targetOrder) {
+          try {
+            await requestOrderConfirmationEmail({
+              orderId: targetOrder._id.toString(),
+              source: 'razorpay_webhook_capture',
+            });
+          } catch {
+            console.error(
+              `[ORDER EMAIL] Webhook confirmation workflow failed safely for order ${targetOrder._id}.`
+            );
+          }
         }
       }
     }

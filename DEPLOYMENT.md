@@ -1,6 +1,6 @@
 # ShopSphere — Production Deployment Guide
 
-This guide provides step-by-step instructions for deploying **ShopSphere** to **MongoDB Atlas** (Database), **Render** (Node.js/Express Backend), and **Vercel** (React/Vite Frontend).
+This guide describes the current production architecture: **MongoDB Atlas** for data and separate **Vercel** projects for the Express backend and React/Vite frontend.
 
 ---
 
@@ -9,9 +9,8 @@ This guide provides step-by-step instructions for deploying **ShopSphere** to **
 Before starting, ensure you have free accounts on:
 1. [GitHub](https://github.com/)
 2. [MongoDB Atlas](https://www.mongodb.com/cloud/atlas)
-3. [Render](https://render.com/)
-4. [Vercel](https://vercel.com/)
-5. [Razorpay Dashboard](https://dashboard.razorpay.com/) (Test Mode)
+3. [Vercel](https://vercel.com/)
+4. [Razorpay Dashboard](https://dashboard.razorpay.com/) (Test Mode)
 
 ---
 
@@ -49,7 +48,7 @@ git push -u origin main
    - Database User Privileges: **Read and write to any database**.
 4. **Network Access (IP Whitelist)**:
    - Go to **Security** &rarr; **Network Access** &rarr; **Add IP Address**.
-   - Select **Allow Access From Anywhere** (`0.0.0.0/0`) so that cloud platforms like Render can connect.
+   - Select **Allow Access From Anywhere** (`0.0.0.0/0`) so that cloud platforms like Vercel can connect.
    - Click **Confirm**.
 5. **Obtain Connection String**:
    - Go to **Deployment** &rarr; **Database** &rarr; Click **Connect** on your cluster.
@@ -70,39 +69,38 @@ git push -u origin main
 
 ---
 
-## 4. Backend Deployment on Render
+## 4. Backend Deployment on Vercel
 
-1. Log in to [Render Dashboard](https://dashboard.render.com/).
-2. Click **New +** &rarr; Select **Web Service**.
-3. Connect your GitHub repository (`shopsphere`).
-4. Configure the service settings:
-   - **Name**: `shopsphere-backend`
-   - **Region**: Closest to your database (e.g., `Singapore` or `Frankfurt`)
-   - **Root Directory**: `server`
-   - **Runtime**: `Node`
-   - **Build Command**: `npm install`
-   - **Start Command**: `node src/server.js`
-   - **Instance Type**: `Free`
-5. Click **Advanced** &rarr; Add **Environment Variables**:
+The backend is already deployed as the Vercel project at `https://shopsphere-backend-roan.vercel.app`. Preserve its existing serverless project settings and add the following values in **Vercel → Backend Project → Settings → Environment Variables** for the Production environment (and Preview if needed).
 
 | Variable Key | Value / Instructions |
 | :--- | :--- |
 | `NODE_ENV` | `production` |
-| `PORT` | `5000` |
-| `MONGODB_URI` | Your MongoDB Atlas connection URI string |
-| `JWT_SECRET` | A strong 256-bit random string (e.g., generated with `openssl rand -hex 32`) |
+| `MONGODB_URI` | MongoDB Atlas connection URI |
+| `JWT_SECRET` | Strong random secret |
 | `JWT_EXPIRES_IN` | `7d` |
-| `RAZORPAY_KEY_ID` | Your Razorpay Test Key ID (`rzp_test_...`) |
-| `RAZORPAY_KEY_SECRET` | Your Razorpay Key Secret |
-| `RAZORPAY_WEBHOOK_SECRET` | A secret of your choice (e.g. `shopsphere_live_webhook_secret_123`) |
-| `CLIENT_URL` | Set after Vercel deployment (e.g. `https://shopsphere.vercel.app`) |
+| `RAZORPAY_KEY_ID` | Razorpay Test key ID (`rzp_test_...`) |
+| `RAZORPAY_KEY_SECRET` | Razorpay Test key secret |
+| `RAZORPAY_WEBHOOK_SECRET` | The exact Razorpay webhook secret |
+| `CLIENT_URL` | `https://shop-sphere-beryl-tau.vercel.app` |
+| `RESEND_API_KEY` | Resend sending-only API key; backend-only, never `VITE_*` |
+| `EMAIL_FROM` | Initial testing: `ShopSphere <onboarding@resend.dev>` (only the Resend account owner's inbox); production: a sender at a Resend-verified domain |
+| `EMAIL_REPLY_TO` | Optional reply mailbox |
 
-6. Click **Deploy Web Service**.
-7. Once deployment finishes, Render will provide a public URL:
-   `https://shopsphere-backend.onrender.com`
-8. Verify by opening in browser:
-   `https://shopsphere-backend.onrender.com/api/v1/health`
-   *(Should return `{ "success": true, "database": { "status": "connected", "isAtlas": true } }`)*.
+Do not set `PORT` on Vercel. Never add backend secrets to the frontend Vercel project or prefix them with `VITE_`.
+
+Verify the existing backend at:
+`https://shopsphere-backend-roan.vercel.app/api/v1/health`.
+
+---
+
+### 4.1 Resend confirmation-email setup
+
+1. In Resend, create a **Sending access** API key and add it only as `RESEND_API_KEY` in the backend Vercel project.
+2. For a no-domain integration check, set `EMAIL_FROM` to `ShopSphere <onboarding@resend.dev>` and place an order using a ShopSphere account whose email is the Resend account owner's mailbox. The shared test sender rejects arbitrary customer recipients.
+3. Before emailing customers, add a domain in Resend, publish its DNS records, wait for verification, and set `EMAIL_FROM` to an address at that verified domain.
+4. An API acceptance ID and timestamp are stored on the order. They confirm that Resend accepted the request, not that an inbox received it. Add Resend delivery webhooks later if mailbox-delivery status is required.
+5. Failed confirmation attempts keep the order/payment successful, wait at least one minute before another send attempt, and can be retried by its authenticated owner or an admin with `POST /api/v1/orders/:id/retry-confirmation-email`.
 
 ---
 
@@ -120,12 +118,11 @@ git push -u origin main
 
 | Key | Value |
 | :--- | :--- |
-| `VITE_API_URL` | `https://shopsphere-backend.onrender.com/api/v1` |
+| `VITE_API_URL` | `https://shopsphere-backend-roan.vercel.app/api/v1` |
 
 6. Click **Deploy**.
-7. Vercel will build the frontend and provide your live application URL:
-   `https://shopsphere.vercel.app`
-8. **Final Linkage**: Return to Render &rarr; Environment &rarr; Update `CLIENT_URL` to your Vercel URL (`https://shopsphere.vercel.app`) and click Save Changes.
+7. The production frontend is `https://shop-sphere-beryl-tau.vercel.app`.
+8. Keep the backend `CLIENT_URL` synchronized with this frontend URL.
 
 ---
 
@@ -135,8 +132,8 @@ To receive live asynchronous payment updates in your production backend:
 1. Log in to [Razorpay Dashboard](https://dashboard.razorpay.com/) (Ensure **Test Mode** toggle is ON).
 2. Go to **Settings** &rarr; **Webhooks** &rarr; **Add New Webhook**.
 3. **Webhook URL**:
-   `https://shopsphere-backend.onrender.com/api/v1/payments/webhook`
-4. **Secret**: Enter the exact string you configured for `RAZORPAY_WEBHOOK_SECRET` in Render.
+   `https://shopsphere-backend-roan.vercel.app/api/v1/payments/webhook`
+4. **Secret**: Enter the exact string configured for `RAZORPAY_WEBHOOK_SECRET` in the backend Vercel project.
 5. **Alert Email**: Enter your email address.
 6. **Active Events**: Check the following:
    - `order.paid`

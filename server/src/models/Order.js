@@ -201,6 +201,56 @@ const orderSchema = new mongoose.Schema(
     paidAt: {
       type: Date,
     },
+
+    // Transactional email state is server-only. A leased send attempt makes
+    // confirmation delivery safe across concurrent Vercel invocations.
+    confirmationEmailStatus: {
+      type: String,
+      enum: ['pending', 'sending', 'sent', 'failed'],
+      default: 'pending',
+      index: true,
+      select: false,
+    },
+    confirmationEmailAttemptCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+      select: false,
+    },
+    confirmationEmailLock: {
+      type: String,
+      select: false,
+      index: true,
+    },
+    confirmationEmailLockExpiresAt: {
+      type: Date,
+      select: false,
+      index: true,
+    },
+    confirmationEmailAttemptedAt: {
+      type: Date,
+      select: false,
+    },
+    // "sent" records provider acceptance, not a mailbox-delivery guarantee.
+    confirmationEmailSentAt: {
+      type: Date,
+      select: false,
+    },
+    confirmationEmailProviderMessageId: {
+      type: String,
+      trim: true,
+      select: false,
+    },
+    confirmationEmailLastErrorCode: {
+      type: String,
+      trim: true,
+      select: false,
+    },
+    confirmationEmailNextRetryAt: {
+      type: Date,
+      select: false,
+      index: true,
+    },
   },
   {
     timestamps: true,
