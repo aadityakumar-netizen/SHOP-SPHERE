@@ -1,3 +1,4 @@
+import { mergeKit } from '../utils/kit';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const CartContext = createContext(null);
@@ -25,6 +26,13 @@ export const CartProvider = ({ children }) => {
       const items = typeof update === 'function' ? update(previous.items) : update;
       return { items, checkoutKey: items.length ? previous.checkoutKey || nextKey : null };
     });
+  };
+
+  const addKit = (picks, catalog) => {
+    const updated = mergeKit(cartItems, picks, catalog);
+    if (!updated) return false;
+    setCartItems(updated);
+    return true;
   };
 
   // Sync cart to localStorage whenever it changes
@@ -151,6 +159,7 @@ export const CartProvider = ({ children }) => {
     shippingPaise,
     totalAmountPaise,
     addToCart,
+    addKit,
     updateQuantity,
     removeFromCart,
     clearCart,

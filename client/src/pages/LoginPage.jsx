@@ -65,6 +65,10 @@ export default function LoginPage() {
       <div className="bg-white rounded-lg border border-slate-300 p-6 sm:p-7 space-y-4 shadow-sm">
         <h1 className="text-xl font-bold text-slate-900">Sign in</h1>
 
+        {import.meta.env.VITE_VERCEL_ENV === 'preview' && (
+          <p className="text-sm text-slate-600">Use your existing ShopSphere account. This preview connects to the live store.</p>
+        )}
+
         {error && (
           <div className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />

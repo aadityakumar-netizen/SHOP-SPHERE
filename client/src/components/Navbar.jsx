@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import productService from '../services/productService';
 import {
+  Layers,
   ShoppingBag,
   ShoppingCart,
   User,
@@ -133,7 +134,7 @@ export default function Navbar() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search ShopSphere for products, electronics, audio..."
-              className="flex-1 h-full px-3 text-sm text-slate-900 placeholder-slate-500 focus:outline-none"
+              className="flex-1 min-w-0 h-full px-3 text-sm text-slate-900 placeholder-slate-500 focus:outline-none"
             />
 
             {/* Search Button */}
@@ -149,7 +150,7 @@ export default function Navbar() {
           {/* Right Navigation Actions */}
           <div className="flex items-center gap-1 sm:gap-2">
             {/* Account & Lists */}
-            <div className="relative" ref={accountRef}>
+            <div className="relative hidden sm:block" ref={accountRef}>
               {isAuthenticated ? (
                 <button
                   type="button"
@@ -235,7 +236,7 @@ export default function Navbar() {
             {/* Orders Link */}
             <Link
               to="/orders"
-              className="p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-white flex flex-col leading-tight text-xs shrink-0"
+              className="hidden sm:flex p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-white flex-col leading-tight text-xs shrink-0"
             >
               <span className="text-[11px] text-slate-300">Returns</span>
               <span className="font-bold text-white">& Orders</span>
@@ -261,6 +262,8 @@ export default function Navbar() {
             {/* Mobile Hamburger Menu Button */}
             <button
               type="button"
+              aria-label="Menu"
+              aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="md:hidden p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-white text-white"
             >
@@ -297,6 +300,12 @@ export default function Navbar() {
       <div className="bg-[#232f3e] text-slate-200 text-xs font-medium border-t border-slate-800">
         <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6">
           <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto py-1.5 scrollbar-none">
+            <Link
+              to="/kit"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-amber-300 hover:text-white font-bold"
+            >
+              <Layers className="w-4 h-4" /> Kit Builder
+            </Link>
             <Link
               to="/products"
               className="px-2.5 py-1 rounded-sm hover:outline hover:outline-1 hover:outline-white whitespace-nowrap flex items-center gap-1 font-semibold text-white"
