@@ -28,10 +28,10 @@ test('preview handler accepts only public catalog reads and sends only the previ
   await previewCatalog(req, off);
   assert.equal(off.code, 404);
   process.env.VERCEL_ENV = 'preview';
-  for (const change of [{ method: 'POST' }, { url: '/?path=/orders' }, { url: '/?path=/products/../admin' }]) {
+  for (const change of [{ method: 'POST' }, { url: '/?path=/orders' }, { url: '/?path=/products/../admin' }, { url: '/' }, { headers: { ...req.headers, 'sec-fetch-site': 'cross-site' } }]) {
     const blocked = response();
     await previewCatalog({ ...req, ...change }, blocked);
-    assert.ok([400, 405].includes(blocked.code));
+    assert.ok([400, 403, 405].includes(blocked.code));
   }
   assert.equal(calls.length, 0);
   const res = response();
