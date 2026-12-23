@@ -2,15 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import previewAuth from '../api/preview-auth.js';
 
-const accountApi = 'https://shopsphere-backend-roan.vercel.app/api/v1/auth/';
+const previewApi = 'https://shopsphere-backend-git-fe-a9dda7-adityahorizon04-2959s-projects.vercel.app/api/v1';
+const accountApi = previewApi + '/auth/';
+const oidc = 'fixture.oidc.token';
 const credentials = { email: 'test@example.com', password: 'local-fixture' };
 
 function setup(t) {
-  const original = process.env.VERCEL_ENV;
+  const original = { ...process.env };
   process.env.VERCEL_ENV = 'preview';
+  process.env.VITE_API_URL = previewApi;
   t.after(() => {
-    if (original === undefined) delete process.env.VERCEL_ENV;
-    else process.env.VERCEL_ENV = original;
+    process.env = original;
   });
   return t.mock.method(globalThis, 'fetch', async () => ({
     status: 200,
@@ -30,6 +32,8 @@ async function call(action, method, headers = {}) {
     method,
     headers: {
       cookie: 'preview-only',
+      'x-vercel-oidc-token': oidc,
+      'x-vercel-trusted-oidc-idp-token': 'untrusted.caller.token',
       'content-type': 'application/json',
       'sec-fetch-site': 'same-origin',
       ...headers,
@@ -40,16 +44,16 @@ async function call(action, method, headers = {}) {
   return res;
 }
 
-test('login and registration post only allowed fields to the store', async t => {
+test('login and registration post only allowed fields to the isolated preview store', async t => {
   const upstream = setup(t);
   for (const action of ['login', 'register']) {
     const res = await call(action, 'POST', { authorization: 'Bearer old' });
     assert.equal(res.code, 200);
     const [url, options] = upstream.calls.at(-1).arguments;
-    assert.equal(url, accountApi + action);
+    assert.equal(String(url), accountApi + action);
     assert.equal(options.method, 'POST');
     assert.equal(options.redirect, 'error');
-    assert.deepEqual(options.headers, { Accept: 'application/json', 'Content-Type': 'application/json' });
+    assert.deepEqual(options.headers, { Accept: 'application/json', 'x-vercel-trusted-oidc-idp-token': oidc, 'Content-Type': 'application/json' });
     assert.deepEqual(JSON.parse(options.body), action === 'register'
       ? { name: 'Example', ...credentials } : credentials);
   }
@@ -61,9 +65,9 @@ test('session refresh sends the bearer token without cookies or password', async
   assert.equal((await call('me', 'GET', { authorization: 'Bearer fixture' })).code, 200);
   assert.equal(upstream.callCount(), 1);
   const [url, options] = upstream.calls[0].arguments;
-  assert.equal(url, accountApi + 'me');
+  assert.equal(String(url), accountApi + 'me');
   assert.equal(options.method, 'GET');
-  assert.deepEqual(options.headers, { Accept: 'application/json', Authorization: 'Bearer fixture' });
+  assert.deepEqual(options.headers, { Accept: 'application/json', 'x-vercel-trusted-oidc-idp-token': oidc, Authorization: 'Bearer fixture' });
   assert.equal(options.body, undefined);
 });
 

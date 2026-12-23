@@ -24,7 +24,7 @@ async function recRequest({ method = 'GET', subPath, params = {}, data, headers 
       params: method === 'GET' ? { ...params, path: subPath } : { path: subPath },
       data,
       headers: { ...authHeaders, ...headers },
-      timeout: 10000,
+      timeout: 13000,
     });
     return response.data;
   }

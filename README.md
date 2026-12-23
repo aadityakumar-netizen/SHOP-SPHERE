@@ -21,7 +21,7 @@ The dynamic program retains the cheapest partial kit per rating sum. With rating
 
 Run `npm --prefix client ci` followed by `npm --prefix client test`. The suite compares the optimizer with exhaustive search on 300 deterministic small catalogs and checks inventory changes and exact price boundaries.
 
-On Vercel previews, a GET-only function relays public catalog reads. A separate same-origin endpoint handles sign-in, registration and session checks against the live ShopSphere account service. Registration creates a real store account. Production uses the existing API directly.
+On the personalized recommendations preview, same-origin functions relay catalog, sign-in, registration, session checks and recommendation requests to the isolated preview backend. Production uses the existing API directly.
 
 ## Reproduce a last-item race
 
@@ -525,3 +525,11 @@ For a full enterprise production release beyond the placement portfolio scope:
 4. **Email/SMS Notifications**: Resend provides transactional order-confirmation acceptance tracking; add Resend delivery webhooks and an SMS provider for delivery/bounce and shipping updates.
 5. **CSRF & Refresh Token Rotation**: Implement HTTP-only cookies with rotating refresh tokens for enhanced session security.
 
+
+### Isolated Vercel recommendations preview
+
+- The frontend branch `feat/personalized-recommendations` uses the protected backend branch alias configured in its preview-only `VITE_API_URL` (the exact HTTPS API base in `client/lib/previewBackend.js`).
+- The backend must use the separate preview database and JWT configuration. Neither the proxies nor the preview branch should use the production API as a fallback.
+- Keep Vercel Authentication enabled on both previews. Authorize the frontend project in the backend project's Trusted Sources for Preview → Preview. Vercel supplies its runtime OIDC token in the function request; the shared server-only transport forwards it as `x-vercel-trusted-oidc-idp-token`. User bearer and guest-session credentials remain separate.
+- Missing configuration or identity fails closed with HTTP 503; an inaccessible protected backend returns a safe HTTP 502. No browser cookies, caller-supplied destination, or redirect are forwarded.
+- The exact backend alias is pinned deliberately for this isolated branch. If migrating this feature to a different preview branch/project, review and replace that allowlist entry with the new isolated backend alias; do not add the production alias.

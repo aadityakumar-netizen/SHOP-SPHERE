@@ -49,12 +49,14 @@ test('rejects cross-site requests and disallowed routes', async () => {
 });
 
 test('relays Bearer without guest header or cookies and sets private no-store cache header', async () => {
-  const prevEnv = process.env.VERCEL_ENV;
+  const prevEnv = { ...process.env };
   const prevFetch = globalThis.fetch;
   process.env.VERCEL_ENV = 'preview';
-  let capturedHeaders;
+  process.env.VITE_API_URL = 'https://shopsphere-backend-git-fe-a9dda7-adityahorizon04-2959s-projects.vercel.app/api/v1';
+  let capturedHeaders, capturedUrl;
   globalThis.fetch = async (url, init) => {
     capturedHeaders = init.headers;
+    capturedUrl = String(url);
     return {
       status: 200,
       async json() { return { success: true, items: [] }; },
@@ -71,17 +73,21 @@ test('relays Bearer without guest header or cookies and sets private no-store ca
           authorization: 'Bearer user-jwt-token',
           'x-guest-session': 'v1.guest.sig',
           cookie: 'session=should-not-forward',
+          'x-vercel-oidc-token': 'fixture.oidc.token',
+          'x-vercel-trusted-oidc-idp-token': 'caller.supplied.token',
         },
       },
       res
     );
     assert.equal(res.statusCode, 200);
     assert.equal(res.headers['cache-control'], 'private, no-store');
+    assert.equal(capturedUrl, 'https://shopsphere-backend-git-fe-a9dda7-adityahorizon04-2959s-projects.vercel.app/api/v1/recommendations/personalized?limit=4');
+    assert.equal(capturedHeaders['x-vercel-trusted-oidc-idp-token'], 'fixture.oidc.token');
     assert.equal(capturedHeaders.Authorization, 'Bearer user-jwt-token');
     assert.equal(capturedHeaders['X-Guest-Session'], undefined);
     assert.equal(capturedHeaders.Cookie, undefined);
   } finally {
-    process.env.VERCEL_ENV = prevEnv;
+    process.env = prevEnv;
     globalThis.fetch = prevFetch;
   }
 });
