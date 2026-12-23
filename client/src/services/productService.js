@@ -1,8 +1,9 @@
 import axios from 'axios';
 import api from './api';
+import { isPreview } from '../utils/previewMode';
 
 function catalogGet(path, params = {}) {
-  if (import.meta.env.VITE_VERCEL_ENV === 'preview' && !params.includeInactive) {
+  if (isPreview && !params.includeInactive) {
     return axios.get('/api/preview-catalog', { params: { ...params, path }, timeout: 12000 });
   }
   return api.get(path, { params });

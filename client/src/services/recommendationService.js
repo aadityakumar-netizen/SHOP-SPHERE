@@ -1,10 +1,7 @@
 ﻿import axios from 'axios';
 import api from './api';
+import { isPreview } from '../utils/previewMode';
 import { shouldSendGuestHeader, sanitizeClientEvent } from '../utils/recommendationHelpers';
-
-function isPreviewMode() {
-  return import.meta.env.VITE_VERCEL_ENV === 'preview';
-}
 
 function buildGuestHeaders({ isAuthenticated, personalizationEnabled, guestToken }) {
   if (shouldSendGuestHeader({ isAuthenticated, personalizationEnabled, guestToken })) {
@@ -17,7 +14,7 @@ async function recRequest({ method = 'GET', subPath, params = {}, data, headers 
   const token = localStorage.getItem('shopsphere_token');
   const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
 
-  if (isPreviewMode()) {
+  if (isPreview) {
     const response = await axios.request({
       method,
       url: '/api/preview-recommendations',

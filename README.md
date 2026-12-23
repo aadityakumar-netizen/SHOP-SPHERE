@@ -533,3 +533,18 @@ For a full enterprise production release beyond the placement portfolio scope:
 - Keep Vercel Authentication enabled on both previews. Authorize the frontend project in the backend project's Trusted Sources for Preview → Preview. Vercel supplies its runtime OIDC token in the function request; the shared server-only transport forwards it as `x-vercel-trusted-oidc-idp-token`. User bearer and guest-session credentials remain separate.
 - Missing configuration or identity fails closed with HTTP 503; an inaccessible protected backend returns a safe HTTP 502. No browser cookies, caller-supplied destination, or redirect are forwarded.
 - The exact backend alias is pinned deliberately for this isolated branch. If migrating this feature to a different preview branch/project, review and replace that allowlist entry with the new isolated backend alias; do not add the production alias.
+
+The same preview-only transport also serves existing cart, order history, health,
+admin and payment routes through `/api/preview-store`. The allowlist rejects
+webhooks and other unrequested endpoints; bearer credentials and checkout
+idempotency keys are preserved only as required, with the backend retaining its
+ownership and administrator checks. Inactive catalogue reads require an actual
+preview administrator. Preview builds route these requests same-origin even if
+the API URL is missing or points at production. The backend additionally rejects
+any preview MongoDB URI that does not explicitly select `shopsphere_preview`
+before connecting, and pins the selected database at connection time.
+
+Run the preview transport unit tests with `cd client && npm test` and the
+local isolated database/proxy integration tests with `cd server && npm run test:preview`.
+The integration test starts a temporary local replica set and simulates the
+Vercel service-identity boundary without contacting any hosted deployment.
