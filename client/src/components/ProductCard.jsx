@@ -40,27 +40,22 @@ export default function ProductCard({ product, recommendationReason = null }) {
         </div>
 
         {/* Category Tag */}
-        <div className="flex items-center justify-between gap-2 mb-1">
-          <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider truncate">
-            {product.category}
-          </span>
-          {recommendationReason && (
-            <span
-              className="text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 rounded px-1.5 py-0.5 truncate max-w-[65%]"
-              title={recommendationReason}
-            >
-              {recommendationReason}
-            </span>
-          )}
-        </div>
+        <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider block mb-1">
+          {product.category}
+        </span>
 
         {/* Product Title */}
         <h3
-          className="text-sm font-medium text-slate-900 group-hover:text-amber-700 transition-colors line-clamp-2 leading-snug mb-2"
+          className="text-sm font-medium text-slate-900 group-hover:text-amber-700 transition-colors line-clamp-2 leading-snug mb-1.5"
           title={product.name}
         >
           {product.name}
         </h3>
+        {recommendationReason && (
+          <p className="inline-block text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 rounded px-1.5 py-0.5 mb-2 leading-tight">
+            {recommendationReason}
+          </p>
+        )}
       </Link>
 
       {/* Middle: Rating & Price */}

@@ -670,3 +670,64 @@ test('CORS allows X-Guest-Session on trusted origin and blocks untrusted origin'
   });
   assert.equal(blocked.headers.get('access-control-allow-origin'), null);
 });
+
+
+test('cached personalized results hydrate live stock/price and exclude newly out-of-stock items', async () => {
+  const headphones = catalog['PulsePro Wireless Headphones ANC'];
+  const earbuds = catalog['SonicWave Wireless Earbuds ANC'];
+
+  // Prime personalized cache for alice
+  const first = await apiReq('/recommendations/personalized?limit=6', { token: aliceToken });
+  assert.equal(first.status, 200);
+  assert.ok(first.body.items.some((i) => i.product._id === String(headphones._id)));
+
+  // Mutate stock to 0 and price on another product WITHOUT clearing cache
+  await Product.findByIdAndUpdate(headphones._id, { $set: { stock: 0 } });
+  await Product.findByIdAndUpdate(earbuds._id, { $set: { pricePaise: 155500 } });
+
+  const second = await apiReq('/recommendations/personalized?limit=6', { token: aliceToken });
+  assert.equal(second.status, 200);
+  assert.equal(
+    second.body.items.some((i) => i.product._id === String(headphones._id)),
+    false,
+    'Newly out-of-stock item must be excluded immediately even on cache hit'
+  );
+  const updatedEarbuds = second.body.items.find((i) => i.product._id === String(earbuds._id));
+  if (updatedEarbuds) {
+    assert.equal(updatedEarbuds.product.pricePaise, 155500, 'Price must reflect live MongoDB value');
+  }
+});
+
+test('search sanitizer removes URLs and spaced/dashed phone numbers', () => {
+  const cleaned = sanitizeSearchQuery('Call +91 98765-43210 or visit https://evil.example/foo headphones');
+  assert.equal(cleaned.includes('98765'), false);
+  assert.equal(cleaned.includes('http'), false);
+  assert.ok(cleaned.includes('headphones'));
+});
+
+test('trending deduplicates repeated actor events inside window to prevent spam inflation', async () => {
+  const headphones = catalog['PulsePro Wireless Headphones ANC'];
+  const camera = catalog['OptiShot Mirrorless Camera 4K'];
+  const now = Date.now();
+
+  // Single actor spamming 10 views across different buckets on camera
+  const spam = Array.from({ length: 10 }, (_, i) => ({
+    user: alice._id,
+    eventType: 'view',
+    product: camera._id,
+    category: camera.category,
+    dedupeKey: `spam:cam:${i}:${randomUUID()}`,
+    createdAt: new Date(now - i * 60 * 60 * 1000),
+  }));
+  // Two distinct actors adding headphones to cart
+  const genuine = [
+    { user: bob._id, eventType: 'add_to_cart', product: headphones._id, category: headphones.category, dedupeKey: `gen:1:${randomUUID()}`, createdAt: new Date(now) },
+    { user: carol._id, eventType: 'add_to_cart', product: headphones._id, category: headphones.category, dedupeKey: `gen:2:${randomUUID()}`, createdAt: new Date(now) },
+  ];
+  await UserInteraction.insertMany([...spam, ...genuine]);
+
+  const res = await apiReq('/recommendations/trending?limit=4&days=30');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.basis, 'trending_engagement');
+  assert.equal(res.body.items[0].product.name, headphones.name);
+});

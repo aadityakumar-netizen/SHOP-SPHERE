@@ -52,6 +52,7 @@ export function RecommendationProvider({ children }) {
   const [revision, setRevision] = useState(0);
 
   const prevActorRef = useRef(undefined);
+  const actorEpochRef = useRef(0);
   const guestSessionPromiseRef = useRef(null);
   const recentViewCacheRef = useRef(new Map());
 
@@ -67,6 +68,7 @@ export function RecommendationProvider({ children }) {
     const actorKey = activeUserId ? `u:${activeUserId}` : 'guest';
 
     if (prevActorRef.current !== undefined && prevActorRef.current !== actorKey) {
+      actorEpochRef.current += 1;
       writeStoredGuestToken(null);
       setGuestToken(null);
       guestSessionPromiseRef.current = null;
@@ -115,9 +117,14 @@ export function RecommendationProvider({ children }) {
     if (guestToken) return guestToken;
     if (guestSessionPromiseRef.current) return guestSessionPromiseRef.current;
 
+    const startEpoch = actorEpochRef.current;
     guestSessionPromiseRef.current = recommendationService
       .createGuestSession()
       .then((token) => {
+        if (actorEpochRef.current !== startEpoch) {
+          // Account switched while guest token request was in flight — discard it
+          return null;
+        }
         if (token) {
           writeStoredGuestToken(token);
           setGuestToken(token);
@@ -126,7 +133,9 @@ export function RecommendationProvider({ children }) {
       })
       .catch(() => null)
       .finally(() => {
-        guestSessionPromiseRef.current = null;
+        if (actorEpochRef.current === startEpoch) {
+          guestSessionPromiseRef.current = null;
+        }
       });
 
     return guestSessionPromiseRef.current;
@@ -157,16 +166,22 @@ export function RecommendationProvider({ children }) {
           recentViewCacheRef.current.set(dedupeKey, Date.now());
         }
 
+        const startEpoch = actorEpochRef.current;
         let activeToken = guestToken;
         if (!isAuthenticated && !activeToken) {
           activeToken = await ensureGuestToken();
-          if (!activeToken) return { recorded: false, reason: 'no_guest_session' };
+          if (actorEpochRef.current !== startEpoch || !activeToken) {
+            return { recorded: false, reason: 'actor_changed_or_no_session' };
+          }
         }
 
         const res = await recommendationService.trackInteraction(
           payload,
           getActorContext(activeToken)
         );
+        if (actorEpochRef.current !== startEpoch) {
+          return { recorded: false, reason: 'actor_changed' };
+        }
         if (res?.recorded) {
           bumpRevision();
         }
@@ -187,6 +202,7 @@ export function RecommendationProvider({ children }) {
   );
 
   const clearHistory = useCallback(async () => {
+    actorEpochRef.current += 1;
     const actor = getActorContext();
     if (!isAuthenticated && !actor.guestToken) {
       recentViewCacheRef.current.clear();

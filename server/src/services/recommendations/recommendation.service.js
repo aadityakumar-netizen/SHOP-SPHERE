@@ -98,6 +98,36 @@ function formatRecommendationItem(entry) {
   };
 }
 
+/**
+ * Hydrate cached recommendation entries with live MongoDB Product documents so
+ * price changes, stockouts, or product deactivations are reflected immediately.
+ */
+async function hydrateLiveItems(items) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const ids = items
+    .map((entry) => entry?.product?._id || entry?.productId)
+    .filter((id) => id && mongoose.Types.ObjectId.isValid(String(id)));
+  if (ids.length === 0) return [];
+
+  const liveProducts = await Product.find({
+    _id: { $in: ids },
+    isActive: true,
+    stock: { $gt: 0 },
+  })
+    .select(PRODUCT_PROJECTION)
+    .lean();
+
+  const liveById = new Map(liveProducts.map((p) => [String(p._id), p]));
+  const hydrated = [];
+  for (const entry of items) {
+    const id = String(entry?.product?._id || entry?.productId || '');
+    const live = liveById.get(id);
+    if (!live) continue;
+    hydrated.push({ ...entry, product: live });
+  }
+  return hydrated;
+}
+
 async function resolveProductByIdOrSlug(idOrSlug) {
   if (!idOrSlug || typeof idOrSlug !== 'string') return null;
   if (mongoose.Types.ObjectId.isValid(idOrSlug)) {
@@ -148,7 +178,7 @@ async function computeTrendingSignals(days = RECOMMENDATION_CONFIG.trending.defa
       product: { $ne: null },
       createdAt: { $gte: since },
     })
-      .select('eventType product createdAt')
+      .select('user guestId eventType product createdAt')
       .sort({ createdAt: -1 })
       .limit(config.trending.maxInteractionsScanned)
       .lean(),
@@ -162,11 +192,18 @@ async function computeTrendingSignals(days = RECOMMENDATION_CONFIG.trending.defa
   const rawScores = new Map();
   let signalCount = 0;
 
+  // Count at most one contribution per (actor, eventType, product) inside the window
+  // so repeated page views or refreshes cannot artificially inflate trending rank.
+  const seenTrendingActorProduct = new Set();
   for (const row of interactionRows) {
     const base = config.weights[row.eventType] || 0;
     if (base <= 0 || !row.product) continue;
-    const decay = computeRecencyDecay(row.createdAt, now, halfLife);
+    const actor = row.user ? `u:${row.user}` : row.guestId ? `g:${row.guestId}` : 'anon';
     const id = String(row.product);
+    const dedupe = `${actor}:${row.eventType}:${id}`;
+    if (seenTrendingActorProduct.has(dedupe)) continue;
+    seenTrendingActorProduct.add(dedupe);
+    const decay = computeRecencyDecay(row.createdAt, now, halfLife);
     rawScores.set(id, (rawScores.get(id) || 0) + base * decay);
     signalCount += 1;
   }
@@ -281,7 +318,9 @@ export async function getPersonalizedRecommendations({
   const excludeKey = Array.from(excludeSet).sort().join(',');
   const cacheKey = `${actorScope}:personalized:${context}:${safeLimit}:${excludeKey}`;
   const cached = recommendationCache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    return { ...cached, items: await hydrateLiveItems(cached.items) };
+  }
 
   const [catalog, trending] = await Promise.all([
     loadBoundedCatalog(config),
@@ -380,7 +419,9 @@ export async function getSimilarProducts(
 
   const cacheKey = `public:similar:${target._id}:${safeLimit}`;
   const cached = recommendationCache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    return { ...cached, items: await hydrateLiveItems(cached.items) };
+  }
 
   const catalog = await loadBoundedCatalog(config);
   const targetId = String(target._id);
@@ -420,7 +461,9 @@ export async function getFrequentlyBoughtTogether(
   const targetId = String(target._id);
   const cacheKey = `public:fbt:${targetId}:${safeLimit}`;
   const cached = recommendationCache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    return { ...cached, items: await hydrateLiveItems(cached.items) };
+  }
 
   const [catalog, collab] = await Promise.all([
     loadBoundedCatalog(config),
@@ -636,6 +679,7 @@ export async function recordInteraction({
   searchQuery = '',
   config = RECOMMENDATION_CONFIG,
 } = {}) {
+  const eventTimestamp = new Date();
   if (user?._id) {
     const userState = await loadAuthoritativeUserState(user);
     if (!userState || userState.isActive === false) {
@@ -643,6 +687,12 @@ export async function recordInteraction({
     }
     if (userState.personalizationEnabled === false) {
       return { recorded: false, reason: 'personalization_disabled' };
+    }
+    if (
+      userState.personalizationClearedAt &&
+      userState.personalizationClearedAt >= eventTimestamp
+    ) {
+      return { recorded: false, reason: 'history_cleared' };
     }
   }
 
@@ -684,7 +734,7 @@ export async function recordInteraction({
   });
 
   try {
-    await UserInteraction.create({
+    const created = await UserInteraction.create({
       user: user?._id || null,
       guestId: user?._id ? null : guestId,
       eventType,
@@ -692,7 +742,24 @@ export async function recordInteraction({
       category: resolvedCategory,
       searchQuery: normalizedQuery,
       dedupeKey,
+      createdAt: eventTimestamp,
     });
+    // Re-check authoritative user state in case opt-out or clearHistory raced during insert
+    if (user?._id) {
+      const latestState = await loadAuthoritativeUserState(user);
+      const disabledNow = latestState && latestState.personalizationEnabled === false;
+      const clearedAfterStart =
+        latestState?.personalizationClearedAt &&
+        latestState.personalizationClearedAt >= eventTimestamp;
+      if (disabledNow || clearedAfterStart) {
+        await UserInteraction.deleteOne({ _id: created._id });
+        invalidateActorCache({ userId: user._id });
+        return {
+          recorded: false,
+          reason: disabledNow ? 'personalization_disabled' : 'history_cleared',
+        };
+      }
+    }
     invalidateActorCache({ userId: user?._id, guestId: user?._id ? null : guestId });
     return { recorded: true, deduplicated: false };
   } catch (err) {

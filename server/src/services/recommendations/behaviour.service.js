@@ -56,7 +56,9 @@ export function sanitizeSearchQuery(raw, maxLength = RECOMMENDATION_CONFIG.bound
   if (!raw || typeof raw !== 'string') return '';
   return raw
     .toLowerCase()
+    .replace(/https?:\/\/\S+/gi, ' ')
     .replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, ' ')
+    .replace(/\+?\d[\d\s().-]{6,}\d/g, ' ')
     .replace(/\d{6,}/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

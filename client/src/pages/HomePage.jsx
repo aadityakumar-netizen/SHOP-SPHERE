@@ -162,8 +162,8 @@ export default function HomePage() {
       <RecommendationSection
         id="recommended-for-you"
         title={personalizedMeta.title}
-        subtitle={personalizedMeta.subtitle}
-        badge={personalizedMeta.badge}
+        subtitle={recLoading ? 'Loading tailored picks…' : personalizedMeta.subtitle}
+        badge={recLoading ? null : personalizedMeta.badge}
         items={personalized.items}
         loading={recLoading}
         skeletonCount={4}
@@ -292,8 +292,8 @@ export default function HomePage() {
       <RecommendationSection
         id="trending-products"
         title={trendingMeta.title}
-        subtitle={trendingMeta.subtitle}
-        badge={trendingMeta.badge}
+        subtitle={recLoading ? 'Loading recent activity…' : trendingMeta.subtitle}
+        badge={recLoading ? null : trendingMeta.badge}
         items={trending.items}
         loading={recLoading}
         skeletonCount={4}

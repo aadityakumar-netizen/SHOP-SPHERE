@@ -34,7 +34,7 @@ const interactionLimiter = rateLimit({
 
 const guestSessionLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 40,
+  max: 15,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
