@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -72,7 +73,7 @@ async function runOneRupeePricingTest() {
   console.log('\n[4. Create Order for 1 item at ₹1.00]');
   const orderRes = await fetch(`${BASE_URL}/orders`, {
     method: 'POST',
-    headers: authHeaders,
+    headers: { ...authHeaders, 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify({
       items: [{ productId: sampleProduct._id, quantity: 1 }],
       shippingAddress: {

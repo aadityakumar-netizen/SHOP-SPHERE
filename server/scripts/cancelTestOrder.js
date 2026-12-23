@@ -1,14 +1,14 @@
 import mongoose from 'mongoose';
 import connectDB from '../src/config/db.js';
 import Order from '../src/models/Order.js';
-import Product from '../src/models/Product.js';
+import { changeStatus } from '../src/services/orderLifecycle.service.js';
 
 /**
  * Safe test order cancellation and inventory restoration script.
  * Usage: node scripts/cancelTestOrder.js [orderId]
  */
 async function cancelTestOrder() {
-  const targetOrderId = process.argv[2] || '6ad3bc8319da0e094abcb98a';
+  const targetOrderId = process.argv[2];
 
   try {
     console.log('[ORDER CANCEL] Connecting to MongoDB...');
@@ -38,23 +38,7 @@ async function cancelTestOrder() {
       process.exit(0);
     }
 
-    // 1. Restore reserved inventory stock
-    console.log('[ORDER CANCEL] Restoring reserved product inventory...');
-    for (const item of order.orderItems) {
-      const updatedProduct = await Product.findByIdAndUpdate(
-        item.product,
-        { $inc: { stock: item.quantity } },
-        { new: true }
-      );
-      if (updatedProduct) {
-        console.log(` ✓ Restored +${item.quantity} stock for "${updatedProduct.name}" (New stock: ${updatedProduct.stock})`);
-      }
-    }
-
-    // 2. Mark order status as cancelled
-    order.orderStatus = 'cancelled';
-    await order.save();
-
+    await changeStatus(targetOrderId, 'cancelled');
     console.log(`\n[ORDER CANCEL SUCCESS] Order #${order._id} has been safely marked as CANCELLED.`);
     console.log('Historical price snapshot preserved for audit trail; inventory returned to catalog.');
     process.exit(0);

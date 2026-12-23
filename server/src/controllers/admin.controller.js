@@ -2,15 +2,7 @@ import mongoose from 'mongoose';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
-
-// Valid fulfillment status transitions
-const VALID_TRANSITIONS = {
-  placed: ['processing', 'cancelled'],
-  processing: ['shipped', 'cancelled'],
-  shipped: ['delivered'],
-  delivered: [], // Terminal state
-  cancelled: [], // Terminal state
-};
+import { changeStatus } from '../services/orderLifecycle.service.js';
 
 /**
  * @route   GET /api/v1/admin/stats
@@ -160,46 +152,7 @@ export const updateOrderStatus = async (req, res, next) => {
       });
     }
 
-    const order = await Order.findById(id);
-    if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: 'Order not found.',
-      });
-    }
-
-    const currentStatus = order.orderStatus;
-
-    // Disallow transition if already in requested state
-    if (currentStatus === status) {
-      return res.status(200).json({
-        success: true,
-        message: `Order is already in '${status}' state.`,
-        order,
-      });
-    }
-
-    // State transition rule enforcement
-    const allowedNextStates = VALID_TRANSITIONS[currentStatus] || [];
-    if (!allowedNextStates.includes(status)) {
-      return res.status(400).json({
-        success: false,
-        message: `Invalid status transition: Cannot transition order from '${currentStatus}' to '${status}'. Allowed transitions: [${allowedNextStates.join(', ')}]`,
-      });
-    }
-
-    // If order was cancelled, restore inventory
-    if (status === 'cancelled') {
-      for (const item of order.orderItems) {
-        await Product.findByIdAndUpdate(item.product, {
-          $inc: { stock: item.quantity },
-        });
-      }
-    }
-
-    order.orderStatus = status;
-    await order.save();
-
+    const order = await changeStatus(id, status);
     res.status(200).json({
       success: true,
       message: `Order status updated to '${status}'.`,

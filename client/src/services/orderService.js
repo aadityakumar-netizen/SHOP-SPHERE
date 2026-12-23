@@ -14,8 +14,10 @@ export const orderService = {
    * Create a new pending order
    * @param {Object} orderData - { items: [{ productId, quantity }], shippingAddress }
    */
-  async createOrder(orderData) {
-    const response = await api.post('/orders', orderData);
+  async createOrder(orderData, checkoutKey) {
+    const response = await api.post('/orders', orderData, {
+      headers: { 'Idempotency-Key': checkoutKey },
+    });
     return response.data;
   },
 

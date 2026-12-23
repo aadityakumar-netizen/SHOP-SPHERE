@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import test from 'node:test';
@@ -59,6 +60,8 @@ const makeOrder = (overrides = {}) => ({
 
 const installModelMocks = (order) => {
   const originals = {
+    transaction: mongoose.connection.transaction,
+    init: WebhookEvent.init,
     findById: Order.findById,
     findOne: Order.findOne,
     findOneAndUpdate: Order.findOneAndUpdate,
@@ -71,7 +74,19 @@ const installModelMocks = (order) => {
 
   Order.findById = async () => order;
   Order.findOne = async () => order;
-  Order.findOneAndUpdate = () => ({
+  mongoose.connection.transaction = async work => work({});
+  WebhookEvent.init = async () => {};
+  Order.findOneAndUpdate = (_filter, update) => {
+    if (Array.isArray(update)) {
+      const fields = update[0].$set;
+      order.paymentStatus = fields.paymentStatus;
+      order.razorpayPaymentId = fields.razorpayPaymentId.$literal;
+      order.orderStatus = 'processing';
+      return order;
+    }
+    return claimEmail();
+  };
+  const claimEmail = () => ({
     lean: async () => {
       const isEligible =
         (order.paymentMethod === 'cod' && order.orderStatus !== 'cancelled') ||
@@ -102,13 +117,15 @@ const installModelMocks = (order) => {
   });
   WebhookEvent.findOne = async () => null;
   WebhookEvent.create = async (event) => {
-    events.push(event);
+    events.push(...event);
     return event;
   };
 
   return {
     events,
     restore() {
+      mongoose.connection.transaction = originals.transaction;
+      WebhookEvent.init = originals.init;
       Order.findById = originals.findById;
       Order.findOne = originals.findOne;
       Order.findOneAndUpdate = originals.findOneAndUpdate;
@@ -169,6 +186,8 @@ test('authenticated Razorpay webhook settles first and safely triggers confirmat
           id: 'pay_webhook_controller_1',
           order_id: order.razorpayOrderId,
           status: 'captured',
+          currency: 'INR',
+          amount: order.totalAmountPaise,
         },
       },
     },

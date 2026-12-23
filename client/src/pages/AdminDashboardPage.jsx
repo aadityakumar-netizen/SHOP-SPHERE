@@ -607,7 +607,7 @@ export default function AdminDashboardPage() {
                               <option value="processing">Processing</option>
                               <option value="shipped">Shipped</option>
                               <option value="delivered">Delivered</option>
-                              <option value="cancelled">Cancelled</option>
+                              <option value="cancelled" disabled={isPaid || ord.orderStatus === 'shipped'}>Cancelled</option>
                             </select>
                           </td>
                         </tr>

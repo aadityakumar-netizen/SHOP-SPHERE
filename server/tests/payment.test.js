@@ -35,7 +35,7 @@ async function runPaymentTests() {
 
   const orderRes = await fetch(`${BASE_URL}/orders`, {
     method: 'POST',
-    headers: authHeaders,
+    headers: { ...authHeaders, 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify({
       items: [{ productId: product._id, quantity: 1 }],
       shippingAddress: {
@@ -186,7 +186,7 @@ async function runPaymentTests() {
   // 7. Create a second order to test Webhook handling
   const orderRes2 = await fetch(`${BASE_URL}/orders`, {
     method: 'POST',
-    headers: authHeaders,
+    headers: { ...authHeaders, 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify({
       items: [{ productId: product._id, quantity: 1 }],
       shippingAddress: {
@@ -219,6 +219,8 @@ async function runPaymentTests() {
           id: 'pay_wh_' + Date.now(),
           order_id: webhookRzpOrderId,
           status: 'captured',
+          currency: 'INR',
+          amount: orderData2.order.totalAmountPaise,
         },
       },
     },

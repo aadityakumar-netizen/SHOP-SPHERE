@@ -11,6 +11,11 @@
       "type": "string"
     },
     {
+      "key": "checkoutKey",
+      "value": "",
+      "type": "string"
+    },
+    {
       "key": "customerToken",
       "value": "",
       "type": "string"
@@ -230,11 +235,21 @@
           }
         },
         {
-          "name": "Create Order (Atomic Stock Decrement)",
+          "name": "Create Order (reuse checkoutKey for retries)",
+          "event": [{
+            "listen": "prerequest",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "if (!pm.collectionVariables.get('checkoutKey')) pm.collectionVariables.set('checkoutKey', pm.variables.replaceIn('{{$guid}}'));"
+              ]
+            }
+          }],
           "request": {
             "method": "POST",
             "header": [
               { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{checkoutKey}}" },
               { "key": "Authorization", "value": "Bearer {{customerToken}}" }
             ],
             "body": {

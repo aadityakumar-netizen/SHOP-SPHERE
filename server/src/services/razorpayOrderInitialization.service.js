@@ -181,7 +181,7 @@ export const initializeRazorpayOrder = async ({
       return { state: 'unavailable', order: latestOrder || null };
     }
 
-    if (latestOrder && isValidRazorpayOrderId(latestOrder.razorpayOrderId)) {
+    if (isValidRazorpayOrderId(latestOrder.razorpayOrderId)) {
       return {
         state: 'existing',
         order: latestOrder,
@@ -248,7 +248,8 @@ export const initializeRazorpayOrder = async ({
     // Do not overwrite another invocation's valid gateway ID if this
     // invocation lost its lock while it was awaiting Razorpay.
     const latestOrder = await OrderModel.findById(order._id);
-    if (latestOrder && isValidRazorpayOrderId(latestOrder.razorpayOrderId)) {
+    if (latestOrder && latestOrder.paymentStatus !== 'paid' && latestOrder.orderStatus !== 'cancelled' &&
+        isValidRazorpayOrderId(latestOrder.razorpayOrderId)) {
       return {
         state: 'existing',
         order: latestOrder,

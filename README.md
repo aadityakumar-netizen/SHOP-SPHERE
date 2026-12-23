@@ -9,9 +9,29 @@
 [![Razorpay](https://img.shields.io/badge/Razorpay-Test%20Mode-0C2340.svg)](https://razorpay.com/)
 [![License: ISC](https://img.shields.io/badge/License-ISC-yellow.svg)](https://opensource.org/licenses/ISC)
 
-**ShopSphere** is a high-standard, placement-ready full-stack e-commerce application built with the **MERN** stack (MongoDB Atlas, Express.js, React + Vite, Node.js) and official **Razorpay Test Mode** payment integration.
+**ShopSphere** is a MERN storefront with Razorpay test checkout and cash on delivery. Each cart has a checkout ID so a customer can safely retry after losing a connection.
 
-It was designed from scratch to solve real-world engineering and financial accuracy challenges: preventing floating-point rounding errors via integer paise calculations, stopping inventory overselling via atomic MongoDB conditional mutations, verifying checkout payments via timing-safe HMAC-SHA256 comparisons, and handling asynchronous webhooks idempotently with raw request body capture.
+## Reproduce a last-item race
+
+Run these commands from the repository root with Node.js 20 or newer.
+
+```sh
+npm --prefix server ci
+npm --prefix server run test:checkout
+```
+
+The suite starts a disposable single-node MongoDB replica set and an Express API on loopback. On first run it downloads a MongoDB binary unless `MONGOMS_SYSTEM_BINARY` points to an existing installation. No store credentials, seed script, emails or Razorpay requests are needed.
+
+| Scenario | Expected result |
+| --- | --- |
+| Two customers, one unit | One order and one stock conflict |
+| 100 concurrent attempts, 10 units | 10 orders, 90 stock conflicts and zero remaining units |
+| 12 submissions of the same checkout | One order ID and one stock deduction |
+| Admin and customer cancel concurrently | Inventory returns exactly once |
+| Browser confirmation races duplicate webhook deliveries | One payment transition, no fulfillment regression |
+| A capture arrives after cancellation | Order remains cancelled and an audit record flags the payment for review |
+
+These are repeatable local correctness checks. They do not measure production throughput.
 
 ---
 
@@ -55,34 +75,38 @@ JavaScript's `Number` is an IEEE 754 double-precision float (e.g., `0.1 + 0.2 ==
 ### 2. Server-Authoritative Pricing
 Browser clients only submit `{ productId, quantity }` and shipping details. The backend queries MongoDB directly for the current price and stock. Client-submitted prices, discounts, or totals are completely ignored to eliminate parameter tampering.
 
-### 3. Atomic Stock Reservation (Preventing Overselling)
-When an order is created, the server reserves inventory using atomic MongoDB conditional updates:
-```javascript
-Product.findOneAndUpdate(
-  { _id: item.productId, stock: { $gte: item.quantity }, isActive: true },
-  { $inc: { stock: -item.quantity } },
-  { new: true }
-);
-```
-If an item's stock is depleted concurrently by another customer between cart view and order submission, the operation fails cleanly and safely rolls back all previously decremented items.
+### 3. Checkout retries and stock reservation
+
+`POST /api/v1/orders` requires an `Idempotency-Key` header. Use a UUID for each new cart. The browser keeps this key with the cart across reloads and clears it with the cart. Reuse the key and the same request when the outcome is uncertain. In Postman, clear the collection variable `checkoutKey` to begin a separate purchase.
+
+- A new order returns HTTP 201. A matching retry by the same customer returns HTTP 200 with the existing order, even if stock is now zero.
+- Changing the items, address or payment method after that key has committed returns HTTP 409. A missing key returns 400. An unavailable item returns 409.
+- A partial unique index on `(user, checkoutKey)` protects concurrent writes and leaves earlier orders without keys intact.
+- The server combines repeated product lines and updates each active product only when `stock >= quantity`. Stock changes and the order insert commit together. A failed cart reserves nothing.
+- Cancelling an unpaid order in `placed` or `processing` restores inventory in the same transaction. Repeating the cancellation does not restore more stock.
+
+See the [order lifecycle service](server/src/services/orderLifecycle.service.js) and [concurrency tests](server/tests/checkoutConcurrency.test.js).
 
 ### 4. Cryptographic HMAC-SHA256 Signature Verification
 Payment success is never trusted solely because the browser reports a success callback:
 1. Razorpay Checkout returns `razorpay_order_id`, `razorpay_payment_id`, and `razorpay_signature`.
 2. The backend recomputes `HMAC-SHA256(razorpay_order_id + '|' + razorpay_payment_id, RAZORPAY_KEY_SECRET)`.
 3. It compares the computed hash with the received signature using `crypto.timingSafeEqual` (preventing timing attacks).
-4. The order is only marked `paid` if the signature is valid and the order matches the Razorpay order ID.
+4. The server checks the stored Razorpay order ID. For configured Razorpay payments it fetches the payment and checks the capture status, identifiers, amount and currency. A gateway lookup failure leaves payment unconfirmed.
 
 ### 5. Idempotent Webhooks & Raw Request Body Buffer
 Razorpay webhooks calculate their signature over the raw HTTP request body string:
 - If standard JSON parsing reformats whitespaces, verification fails.
 - `server/src/app.js` captures `req.rawBody = buf` during JSON parsing.
-- Incoming webhook deliveries are checked against the `WebhookEvent` collection by `eventId`. Duplicate deliveries are acknowledged with HTTP 200 without executing duplicate mutations.
+- The server records the event ID and the payment change in one transaction. It uses a digest of the signed body when no event ID is available. Repeated events return HTTP 200.
+- Both verification paths apply the same conditional payment update. Only a `placed` order moves to `processing`. A late capture preserves `shipped` or `delivered`.
+- Inspect `WebhookEvent.processingNotes` for mismatched captures and captures after cancellation. These need manual reconciliation. The app does not issue automatic refunds.
+- Confirmation email runs after commit and uses a separate delivery claim.
 
 ### 6. Order Fulfillment State Machine
 Order payment status (`pending`, `paid`, `failed`) is decoupled from order fulfillment status:
 - Permitted transitions: `placed` &rarr; `processing` &rarr; `shipped` &rarr; `delivered`
-- Cancellation transition: `placed` or `processing` &rarr; `cancelled` (automatically restores inventory)
+- Cancellation of unpaid orders: `placed` or `processing` &rarr; `cancelled` (automatically restores inventory)
 - Terminal states: `delivered` and `cancelled` cannot transition backwards.
 
 ---
@@ -147,10 +171,10 @@ PORT=5000
 NODE_ENV=development
 CLIENT_URL=http://localhost:5173
 
-# Database Connection (Local fallback or MongoDB Atlas)
+# Use Atlas or an initialized replica set for transactions.
 # For Atlas, paste your cluster URI:
 # MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/shopsphere?retryWrites=true&w=majority
-MONGODB_URI=mongodb://127.0.0.1:27017/shopsphere
+MONGODB_URI=mongodb://127.0.0.1:27017/shopsphere?replicaSet=rs0
 
 # JWT Authentication
 JWT_SECRET=shopsphere_dev_secret_key_change_in_production_9988776655
@@ -179,13 +203,16 @@ VITE_API_URL=http://localhost:5000/api/v1
 
 ## Quickstart & PowerShell Commands
 
-Open two PowerShell windows in `c:\Users\aadit\Downloads\SHOP SPHERE`:
+Use a dedicated development database on Atlas or a MongoDB replica set. Standalone MongoDB cannot run the checkout transactions. Open terminals at the repository root.
 
-### 1. Seed the Database with Realistic Products & Users
+### 1. Install dependencies
+
 ```powershell
-npm run seed
+npm --prefix server ci
+npm --prefix client ci
 ```
-*Seeds 15 realistic consumer electronics products across 5 categories and creates demo Administrator and Customer accounts.*
+
+Only for a disposable development database, `npm run seed` replaces all products and users with demo fixtures priced at ₹1. Never run this against a live store. The concurrency tests above create their own fixtures.
 
 ### 2. Start the Backend Server
 ```powershell
@@ -206,7 +233,7 @@ In a new PowerShell tab:
 ```powershell
 npm test
 ```
-*Executes all 35 end-to-end integration tests (Auth, Products, Orders, Razorpay HMAC, Webhooks, Admin RBAC).*
+*Runs integration checks against the local server with demo accounts and test credentials. This suite creates orders and changes test inventory.*
 
 ---
 
@@ -279,7 +306,7 @@ Import the included Postman collection:
 2. **Why preserve the raw body Buffer for webhooks?**
    - Webhook HMAC-SHA256 signatures are calculated over the exact bytes sent across the wire. If Express parses the JSON and then re-stringifies it, altered keys or whitespace differences invalidate the cryptographic signature. Using `express.json({ verify: (req, res, buf) => { req.rawBody = buf; } })` preserves the exact original payload.
 3. **How is inventory race condition / overselling prevented?**
-   - Instead of heavy distributed locks or transaction table locking, we use MongoDB conditional atomic mutations: `{ _id: id, stock: { $gte: quantity } }` with `{ $inc: { stock: -quantity } }`. If two requests attempt to buy the last item at the exact same millisecond, only one update matches and succeeds; the other returns null and triggers an automatic rollback of earlier items.
+   - The inventory update checks available stock and decrements it in one operation. A transaction makes all the items and the order succeed or fail together. A unique customer and checkout key prevents repeat purchases from network retries.
 4. **Why is `timingSafeEqual` used for payment signature verification?**
    - Standard string comparisons (`===`) exit early on the first differing character, leaking execution timing information that can allow attackers to perform timing-based forgery attacks. `crypto.timingSafeEqual` takes constant time regardless of where discrepancies occur.
 

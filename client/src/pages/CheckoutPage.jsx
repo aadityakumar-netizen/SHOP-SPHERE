@@ -1,5 +1,5 @@
 ﻿
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -23,6 +23,7 @@ export default function CheckoutPage() {
   const { user } = useAuth();
   const {
     cartItems,
+    checkoutKey,
     totalItemsCount,
     subtotalPaise,
     shippingPaise,
@@ -39,6 +40,7 @@ export default function CheckoutPage() {
   const [state, setState] = useState('');
   const [postalCode, setPostalCode] = useState('');
 
+  const submitting = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -53,6 +55,7 @@ export default function CheckoutPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting.current) return;
     setError(null);
 
     if (!/^[6-9]\d{9}$/.test(phone.trim())) {
@@ -70,6 +73,7 @@ export default function CheckoutPage() {
       return;
     }
 
+    submitting.current = true;
     setLoading(true);
 
     try {
@@ -94,7 +98,7 @@ export default function CheckoutPage() {
         },
       };
 
-      const res = await orderService.createOrder(orderPayload);
+      const res = await orderService.createOrder(orderPayload, checkoutKey);
 
       if (res.success && res.order) {
         clearCart();
@@ -104,11 +108,12 @@ export default function CheckoutPage() {
       }
     } catch (err) {
       setError(
-        err.response?.data?.message ||
-          err.message ||
-          'Failed to place order. Please verify your items.'
+        !err.status || err.status >= 500
+          ? 'We could not confirm your order. Retry with the same details or check Your Orders.'
+          : err.message
       );
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };

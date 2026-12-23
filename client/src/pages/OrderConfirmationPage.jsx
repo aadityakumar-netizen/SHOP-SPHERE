@@ -304,6 +304,7 @@ export default function OrderConfirmationPage() {
     );
   }
 
+  const cancelled = order.orderStatus === 'cancelled';
   const isDemo = order.paymentMethod === 'demo';
   const isDemoCompleted = isDemo && order.demoPaymentStatus === 'completed';
   const isPaid = !isDemo && order.paymentStatus === 'paid';
@@ -326,12 +327,12 @@ export default function OrderConfirmationPage() {
         <div className="flex items-start gap-4">
           <div
             className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${
-              isPaid || isDemoCompleted || isCOD
+              !cancelled && (isPaid || isDemoCompleted || isCOD)
                 ? 'bg-emerald-50 text-emerald-600'
                 : 'bg-amber-50 text-amber-600'
             }`}
           >
-            {isPaid || isDemoCompleted || isCOD ? (
+            {!cancelled && (isPaid || isDemoCompleted || isCOD) ? (
               <CheckCircle2 className="w-7 h-7" />
             ) : (
               <Package className="w-7 h-7" />
@@ -340,7 +341,7 @@ export default function OrderConfirmationPage() {
 
           <div className="space-y-1 min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-              {isDemo
+              {cancelled ? 'Order cancelled' : isDemo
                 ? isDemoCompleted
                   ? 'Demo Simulation Completed'
                   : 'Order Created — Demo Payment'
@@ -352,7 +353,7 @@ export default function OrderConfirmationPage() {
             </h1>
 
             <p className="text-xs text-slate-600">
-              {isDemo
+              {cancelled ? 'No further payment is needed.' : isDemo
                 ? 'This is a portfolio demonstration. No money was transferred, and the order is not marked as paid.'
                 : isCOD
                   ? 'Your order is placed. Pay in cash when it is delivered.'
@@ -381,7 +382,7 @@ export default function OrderConfirmationPage() {
                 Payment: {order.paymentStatus?.toUpperCase() || 'PENDING'}
               </span>
 
-              {isDemo && (
+              {!cancelled && isDemo && (
                 <span className="px-2.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-200 font-semibold">
                   SIMULATION ONLY
                 </span>
@@ -395,7 +396,7 @@ export default function OrderConfirmationPage() {
         </div>
       </div>
 
-      {isDemo && (
+      {!cancelled && isDemo && (
         <div className="p-4 rounded-md bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-2">
           <div className="flex items-center gap-2 font-bold">
             <Info className="w-5 h-5 shrink-0" />
@@ -566,7 +567,7 @@ export default function OrderConfirmationPage() {
               </div>
             </div>
 
-            {isDemo ? (
+            {cancelled ? null : isDemo ? (
               <div className="space-y-3 pt-2">
                 {isDemoCompleted ? (
                   <div className="p-4 rounded-md bg-emerald-50 border border-emerald-200 space-y-2">
