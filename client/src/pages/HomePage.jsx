@@ -9,26 +9,23 @@ import { useRecommendations } from '../context/RecommendationContext';
 import { getPersonalizedMeta, getTrendingMeta } from '../utils/recommendationHelpers';
 import { budgets, defaultBudget } from '../utils/kit';
 import productService from '../services/productService';
-import {
-  Layers,
-  Headphones,
-  Watch,
-  Laptop,
-  Camera,
-  ShoppingBag,
-  ArrowRight,
-  ShieldCheck,
-  Truck,
-  RotateCcw,
-  CreditCard,
-} from 'lucide-react';
+import { Layers, Headphones, Watch, Laptop, Camera, ShoppingBag, ArrowRight, ArrowUpRight, SlidersHorizontal, ShieldCheck, AlertCircle, RefreshCw } from 'lucide-react';
+
+const categoryIcons = { Audio: Headphones, Wearables: Watch, Electronics: Laptop, Photography: Camera, Accessories: ShoppingBag };
+const categoryTones = { Audio: 'mint', Wearables: 'lavender', Electronics: 'blue', Photography: 'sand', Accessories: 'rose' };
+const compactMoney = amount => `₹${amount.toLocaleString('en-IN')}`;
 
 export default function HomePage() {
   const [budget, setBudget] = useState(defaultBudget);
   const [products, setProducts] = useState([]);
+  const [categoryImages, setCategoryImages] = useState(() => new Map());
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState(false);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoryError, setCategoryError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const { isAuthenticated } = useAuth();
   const { revision, personalizationEnabled, getActorContext, clearHistory } = useRecommendations();
   const [personalized, setPersonalized] = useState({ items: [], personalized: false, personalizationEnabled: true });
@@ -37,42 +34,40 @@ export default function HomePage() {
   const [recLoading, setRecLoading] = useState(true);
   const [clearingRecent, setClearingRecent] = useState(false);
 
-  // Category visual icons mapping
-  const categoryIcons = {
-    Audio: Headphones,
-    Wearables: Watch,
-    Electronics: Laptop,
-    Photography: Camera,
-    Accessories: ShoppingBag,
-  };
+  // Loading categories independently keeps shopping available during a partial API failure.
+  useEffect(() => {
+    let cancelled = false;
+    setCategoryError(false);
+    setCategoriesLoading(true);
+    productService.getCategories().then(data => {
+      if (!cancelled) setCategories(Array.isArray(data.categories) ? data.categories : []);
+    }).catch(() => { if (!cancelled) setCategoryError(true); }).finally(() => { if (!cancelled) setCategoriesLoading(false); });
+    return () => { cancelled = true; };
+  }, [retry]);
 
   useEffect(() => {
-    async function loadData() {
-      setLoading(true);
-      try {
-        const [prodData, catData] = await Promise.all([
-          productService.getProducts({
-            category: selectedCategory === 'all' ? undefined : selectedCategory,
-            limit: 12,
-            sort: 'rating',
-          }),
-          productService.getCategories(),
-        ]);
-
-        if (prodData.products) {
-          setProducts(prodData.products);
+    let cancelled = false;
+    setLoading(true);
+    setCatalogError(false);
+    productService.getProducts({ category: selectedCategory === 'all' ? undefined : selectedCategory,
+      limit: 12, sort: 'rating' }).then(data => {
+      if (cancelled) return;
+      const items = Array.isArray(data.products) ? data.products : [];
+      setProducts(items);
+      setCategoryImages(previous => {
+        const next = new Map(previous);
+        for (const item of items) {
+          if (item.category && item.imageUrl && !next.has(item.category)) {
+            next.set(item.category, item.imageUrl);
+          }
         }
-        if (catData.categories) {
-          setCategories(catData.categories);
-        }
-      } catch (err) {
-        console.error('Failed to load homepage data:', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadData();
-  }, [selectedCategory]);
+        return next;
+      });
+    }).catch(() => {
+      if (!cancelled) { setProducts([]); setCatalogError(true); }
+    }).finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedCategory, retry]);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,279 +86,96 @@ export default function HomePage() {
           if (recentRes?.items) setRecentlyViewed(recentRes.items);
         }
       } catch {
-        // Recommendation failures never block homepage browsing
-      } finally {
-        if (!cancelled) setRecLoading(false);
-      }
+        // Recommendation failures never block homepage browsing or keep a prior actor's picks visible.
+        if (!cancelled) {
+          setPersonalized({ items: [], personalized: false, personalizationEnabled: true });
+          setTrending({ items: [], basis: 'popular_fallback' });
+          setRecentlyViewed([]);
+        }
+      } finally { if (!cancelled) setRecLoading(false); }
     }
     loadRecommendations();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [revision, getActorContext]);
 
   const handleClearRecent = async () => {
     setClearingRecent(true);
-    try {
-      await clearHistory();
-      setRecentlyViewed([]);
-    } finally {
-      setClearingRecent(false);
-    }
+    try { await clearHistory(); setRecentlyViewed([]); }
+    finally { setClearingRecent(false); }
   };
-
-  const personalizedMeta = getPersonalizedMeta({
-    personalized: personalized.personalized,
-    personalizationEnabled: personalizationEnabled && personalized.personalizationEnabled !== false,
-    isAuthenticated,
-  });
+  const personalizedMeta = getPersonalizedMeta({ personalized: personalized.personalized,
+    personalizationEnabled: personalizationEnabled && personalized.personalizationEnabled !== false, isAuthenticated });
   const trendingMeta = getTrendingMeta(trending.basis);
 
   return (
-    <div className="space-y-8">
-      <section className="relative isolate overflow-hidden rounded-2xl bg-brand-100 text-slate-950">
-        <div className="absolute inset-y-0 right-0 w-1/2 hidden md:block -z-10">
-          <img alt="" className="h-full w-full object-cover" fetchPriority="high"
-            src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80" />
-          <div className="absolute inset-0 bg-gradient-to-r from-brand-100 via-transparent to-transparent" />
-        </div>
-        <div className="p-5 sm:p-8 lg:px-12 lg:py-10 md:w-[56%]">
-          <p className="text-sm tracking-widest font-bold uppercase flex items-center gap-2">
-            <Layers size={18} /> Smart kit builder
-          </p>
-          <h1 className="mt-3 text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight">
-            Your tech. Your budget.
-          </h1>
-          <p className="my-4 text-base max-w-md leading-relaxed">
-            Pick a spending limit. Get a set of top-rated gear that fits it, then swap items to make it yours.
-          </p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Starting budget">
-            {budgets.map(n => (
-              <button key={n} type="button" onClick={() => setBudget(n)} aria-pressed={n === budget}
-                className={'rounded-full border font-semibold text-sm px-3 sm:px-4 py-2 ' +
-                  (n === budget ? 'border-slate-950 bg-white' : 'border-black/35 hover:bg-white/40')}>
-                ₹{n.toLocaleString('en-IN')}
-              </button>
-            ))}
+    <div className="ss-home">
+      <div className="ss-home-hero-grid">
+        <section className="ss-home-hero" aria-labelledby="home-title">
+          <div className="ss-home-hero-copy">
+            <h1 id="home-title">Find your next <span>upgrade.</span></h1>
+            <p>From everyday essentials to your dream setup, explore tech that fits your life.</p>
+            <Link to="/products" className="ss-home-hero-button">Explore the store <ArrowRight size={19} /></Link>
           </div>
-          <div className="mt-5 flex items-center flex-wrap gap-4 sm:gap-6">
-            <Link to={'/kit?budget=' + budget}
-              className="bg-slate-950 text-white px-5 py-3 rounded-xl text-base font-bold hover:bg-slate-800">
-              Build my kit
-            </Link>
-            <Link to="/products" className="font-semibold text-sm underline underline-offset-4">
-              Browse all products
-            </Link>
+          <div className="ss-home-hero-image">
+            <img alt="Black over-ear headphones on a warm yellow background" width="800" height="533" fetchPriority="high"
+              src="/images/home-headphones.jpg" />
           </div>
-        </div>
-      </section>
+        </section>
+        <section className="ss-home-kit" aria-labelledby="kit-title">
+          <div className="ss-home-kit-icon"><Layers size={26} strokeWidth={1.8} /></div>
+          <div><p className="ss-home-kit-label">Smart Kit Builder</p><h2 id="kit-title">Your setup. <br />Your budget.</h2></div>
+          <p>Choose a spending limit. We'll find a matching set of gear you can customize.</p>
+          <div className="ss-home-budgets" role="group" aria-label="Starting budget">
+            {budgets.map(n => <button key={n} type="button" onClick={() => setBudget(n)} aria-pressed={n === budget}>{compactMoney(n)}</button>)}
+          </div>
+          <Link to={`/kit?budget=${budget}`} className="ss-button ss-button--primary ss-home-kit-button">Build my kit <ArrowRight size={18} /></Link>
+        </section>
+      </div>
 
-      {/* Recommended for You */}
-      <RecommendationSection
-        id="recommended-for-you"
-        title={personalizedMeta.title}
-        subtitle={recLoading ? 'Loading tailored picks…' : personalizedMeta.subtitle}
-        badge={recLoading ? null : personalizedMeta.badge}
-        items={personalized.items}
-        loading={recLoading}
-        skeletonCount={4}
-      />
-
-      {/* Category Quick Browse Grid */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900">Shop by Category</h2>
-          <Link
-            to="/products"
-            className="text-xs font-semibold text-brand-700 hover:text-brand-800 flex items-center gap-1"
-          >
-            <span>View All</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-          {categories.map((cat) => {
-            const Icon = categoryIcons[cat] || ShoppingBag;
-            const isSelected = selectedCategory.toLowerCase() === cat.toLowerCase();
-
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(isSelected ? 'all' : cat)}
-                className={`p-4 rounded-lg border text-left transition-all flex flex-col justify-between h-28 ${
-                  isSelected
-                    ? 'bg-brand-50 border-brand-400 shadow-sm ring-1 ring-brand-400'
-                    : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm'
-                }`}
-              >
-                <div
-                  className={`w-9 h-9 rounded-md flex items-center justify-center ${
-                    isSelected
-                      ? 'bg-brand-700 text-white'
-                      : 'bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="text-xs font-bold text-slate-900 block truncate">
-                    {cat}
-                  </span>
-                  <span className="text-[11px] text-slate-500 font-medium">
-                    {isSelected ? 'Viewing selected' : 'Browse items'}
-                  </span>
-                </div>
-              </button>
-            );
+      <section aria-labelledby="categories-title" className="ss-home-section">
+        <div className="ss-home-section-head"><h2 id="categories-title">Explore by category</h2><Link to="/products" className="ss-home-text-link">All categories <ArrowUpRight size={17} /></Link></div>
+        {categories.length > 0 ? <div className="ss-home-category-grid">
+          {categories.map(cat => {
+            const Icon = Object.hasOwn(categoryIcons, cat) ? categoryIcons[cat] : ShoppingBag;
+            const imageUrl = categoryImages.get(cat);
+            const tone = Object.hasOwn(categoryTones, cat) ? categoryTones[cat] : 'mint';
+            return <Link className={`ss-home-category ss-home-category--${tone}`} to={`/products?category=${encodeURIComponent(cat)}`} key={cat}>
+              <div className="ss-home-category-art"><Icon size={34} strokeWidth={1.5} aria-hidden="true" />{imageUrl && <img src={imageUrl} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />}</div>
+              <span>{cat}<ArrowUpRight size={15} /></span>
+            </Link>;
           })}
+        </div> : categoryError ? <div className="ss-home-state"><p>Categories couldn't load.</p><button className="ss-button ss-button--secondary ss-button--sm" type="button" onClick={() => setRetry(n => n + 1)}>Try again</button></div> : categoriesLoading ? <div className="ss-home-category-grid" aria-busy="true" aria-label="Loading categories">{Array.from({length: 5}, (_, index) => <div key={index} className="ss-home-category-placeholder animate-pulse" />)}</div> : <div className="ss-home-state">No categories available yet.</div>}
+      </section>
+
+      <RecommendationSection id="recommended-for-you" title={personalizedMeta.title}
+        subtitle={recLoading ? 'Loading tailored picks…' : personalizedMeta.subtitle} badge={recLoading ? null : personalizedMeta.badge}
+        items={personalized.items} loading={recLoading} skeletonCount={4} editorial />
+
+      <section className="ss-home-section" aria-labelledby="featured-title">
+        <div className="ss-home-section-head"><div><h2 id="featured-title">{selectedCategory === 'all' ? 'Discover top-rated gear' : `${selectedCategory} picks`}</h2><p>Explore the catalogue, ranked by rating.</p></div>
+          <Link to={selectedCategory === 'all' ? '/products' : `/products?category=${encodeURIComponent(selectedCategory)}`} className="ss-home-text-link">See all <ArrowUpRight size={17} /></Link>
+        </div>
+        <div className="ss-home-filter" role="group" aria-label="Filter featured products">
+          <SlidersHorizontal size={18} aria-hidden="true" />
+          {['all', ...categories].map(cat => <button key={cat} type="button" aria-pressed={selectedCategory === cat} onClick={() => setSelectedCategory(cat)}>{cat === 'all' ? 'All products' : cat}</button>)}
+        </div>
+        <div className="ss-home-products" aria-busy={loading}>
+          {loading ? Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />) : catalogError ?
+            <div className="ss-home-state" role="alert"><AlertCircle size={24} /><p>Couldn't load products. Please try again.</p><button className="ss-button ss-button--secondary" type="button" onClick={() => setRetry(n => n + 1)}><RefreshCw size={16} /> Try again</button></div>
+            : products.length ? products.map(product => <ProductCard key={product._id} product={product} />) :
+              <div className="ss-home-state"><p>No products found in this category.</p><button className="ss-button ss-button--secondary" type="button" onClick={() => setSelectedCategory('all')}>View all products</button></div>}
         </div>
       </section>
 
-      {/* Featured Products Grid */}
-      <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200">
-          <div>
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-              {selectedCategory === 'all'
-                ? 'Featured Products & Deals'
-                : `${selectedCategory} Products`}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Available for immediate dispatch with live stock verification
-            </p>
-          </div>
-
-          {/* Quick Category Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('all')}
-              className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
-                selectedCategory === 'all'
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              All Items
-            </button>
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
-                  selectedCategory.toLowerCase() === cat.toLowerCase()
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Product Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {loading
-            ? Array.from({ length: 8 }).map((_, i) => <ProductCardSkeleton key={i} />)
-            : products.length > 0
-            ? products.map((product) => (
-                <ProductCard key={product._id} product={product} />
-              ))
-            : (
-              <div className="col-span-full py-12 text-center bg-white rounded-lg border border-slate-200 p-6">
-                <p className="text-sm text-slate-600">No products found in this category.</p>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory('all')}
-                  className="mt-3 px-4 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-md hover:bg-slate-800"
-                >
-                  View All Products
-                </button>
-              </div>
-            )}
-        </div>
-      </section>
-
-      {/* Trending Products */}
-      <RecommendationSection
-        id="trending-products"
-        title={trendingMeta.title}
-        subtitle={recLoading ? 'Loading recent activity…' : trendingMeta.subtitle}
-        badge={recLoading ? null : trendingMeta.badge}
-        items={trending.items}
-        loading={recLoading}
-        skeletonCount={4}
-      />
-
-      {/* Recently Viewed */}
-      <RecommendationSection
-        id="recently-viewed"
-        title="Recently Viewed"
-        subtitle="Products you explored recently, in chronological order"
-        items={recentlyViewed}
-        loading={false}
-        showReasons={false}
-        action={
-          recentlyViewed.length > 0 ? (
-            <button
-              type="button"
-              onClick={handleClearRecent}
-              disabled={clearingRecent}
-              className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline disabled:opacity-50"
-            >
-              {clearingRecent ? 'Clearing...' : 'Clear history'}
-            </button>
-          ) : null
-        }
-      />
-
-      {/* Customer Shopping Commitments / Trust Bar */}
-      <section className="bg-white rounded-lg border border-slate-200 p-6 shadow-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-slate-700">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0 border border-brand-100">
-              <Truck className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-xs font-bold text-slate-900">Free Delivery</h4>
-              <p className="text-[11px] text-slate-500">On eligible orders over ₹999</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0 border border-brand-100">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-xs font-bold text-slate-900">Genuine Products</h4>
-              <p className="text-[11px] text-slate-500">Verified manufacturer stock</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0 border border-brand-100">
-              <CreditCard className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-xs font-bold text-slate-900">Secure Payments</h4>
-              <p className="text-[11px] text-slate-500">Encrypted checkout gateway</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0 border border-brand-100">
-              <RotateCcw className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-xs font-bold text-slate-900">Hassle-Free Returns</h4>
-              <p className="text-[11px] text-slate-500">Easy returns within 7 days</p>
-            </div>
-          </div>
-        </div>
+      <RecommendationSection id="trending-products" title={trendingMeta.title} subtitle={recLoading ? 'Loading recent activity…' : trendingMeta.subtitle}
+        badge={recLoading ? null : trendingMeta.badge} items={trending.items} loading={recLoading} skeletonCount={4} editorial />
+      <RecommendationSection id="recently-viewed" title="Recently viewed" subtitle="Pick up where you left off" items={recLoading ? [] : recentlyViewed}
+        loading={false} showReasons={false} editorial action={recentlyViewed.length > 0 ?
+          <button type="button" onClick={handleClearRecent} disabled={clearingRecent} className="ss-home-text-link text-rose-700">{clearingRecent ? 'Clearing…' : 'Clear history'}</button> : null} />
+      <section className="ss-home-end" aria-labelledby="home-privacy-title">
+        <div className="ss-home-end-icon"><ShieldCheck size={27} /></div>
+        <div><h2 id="home-privacy-title">Your recommendations, your choice.</h2><p>Manage personalization and clear your browsing history in your account.</p></div>
+        <Link to={isAuthenticated ? '/profile' : '/login'} className="ss-button ss-button--secondary">{isAuthenticated ? 'Manage preferences' : 'Sign in to manage'} <ArrowUpRight size={17} /></Link>
       </section>
     </div>
   );

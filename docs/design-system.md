@@ -10,3 +10,10 @@ The reusable identity uses an original orbital mark, midnight navy, teal, mint, 
 - Release gate: review the gallery and existing storefront on preview first. Do not merge or promote until separately approved.
 
 Run `npm test` in client and `npm run build` for the client build. Backend integration tests must use temporary isolated databases and test credentials, never production.
+
+## Phase 3 — Home and navigation
+
+- Light sticky navigation with a category dropdown, scoped search, account menu, order access, cart count and a responsive mobile menu. The underlying routes and search event tracking are unchanged.
+- Editorial home composition: product discovery hero, budget-selectable Smart Kit Builder, live category tiles, featured filtering and the existing recommendation and history sections. Catalogue failures have a retry affordance; category loading is independent of product loading.
+- Footer contains functional destinations only. The original homepage headphone photo (Unsplash `photo-1505740420928-5e560c06d30e`) is now served locally from `public/images/home-headphones.jpg` for a reliable first paint; catalogue photos still come from product records.
+- `client/src/design/storefront.css` holds responsive styling scoped to the homepage and shared navigation/footer. Other page layouts, preview proxy configuration and backend behavior are unchanged.

@@ -14,6 +14,7 @@ export default function RecommendationSection({
   action = null,
   compact = false,
   showReasons = true,
+  editorial = false,
 }) {
   if (!loading && (!items || items.length === 0)) {
     if (!emptyMessage) return null;
@@ -24,7 +25,7 @@ export default function RecommendationSection({
             <h2 id={id} className="text-lg font-bold text-slate-900">
               {title}
             </h2>
-            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+            {subtitle && <p className={editorial ? "" : "text-xs text-slate-500 mt-0.5"}>{subtitle}</p>}
           </div>
           {action}
         </div>
@@ -35,16 +36,16 @@ export default function RecommendationSection({
     );
   }
 
-  const gridCols = compact
+  const gridCols = editorial ? 'ss-home-products' : compact
     ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3'
     : 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
 
   return (
-    <section aria-labelledby={id} className="space-y-3">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-2 border-b border-slate-200">
+    <section aria-labelledby={id} className={editorial ? "ss-home-section ss-home-recommendations" : "space-y-3"}>
+      <div className={editorial ? "ss-home-section-head" : "flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-2 border-b border-slate-200"}>
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id={id} className={compact ? 'text-base font-bold text-slate-900' : 'text-lg sm:text-xl font-bold text-slate-900'}>
+            <h2 id={id} className={editorial ? '' : compact ? 'text-base font-bold text-slate-900' : 'text-lg sm:text-xl font-bold text-slate-900'}>
               {title}
             </h2>
             {badge && (
@@ -53,7 +54,7 @@ export default function RecommendationSection({
               </span>
             )}
           </div>
-          {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+          {subtitle && <p className={editorial ? "" : "text-xs text-slate-500 mt-0.5"}>{subtitle}</p>}
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </div>
