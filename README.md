@@ -324,6 +324,198 @@ Import the included Postman collection:
 
 ---
 
+## Personalized Product Recommendation Engine
+
+ShopSphere includes a **deterministic, hybrid product recommendation engine** built directly inside the Express + MongoDB backend with zero paid APIs and zero external ML infrastructure.
+
+> **Honest framing:** This is an algorithmic hybrid Information Retrieval (TF-IDF + cosine similarity) and item-to-item Collaborative Filtering engine — **not** a trained neural network or supervised ML model.
+
+### Architecture Diagram
+
+```mermaid
+flowchart LR
+  subgraph Client["React / Vite Storefront"]
+    UI["Home / Product / Cart / Profile"]
+    RC["RecommendationContext"]
+    PX["Vercel Preview Proxy (/api/preview-recommendations)"]
+  end
+
+  subgraph Server["Express API (Vercel Serverless-Compatible)"]
+    AUTH["recommendationAuth Middleware (JWT or HMAC Guest Token)"]
+    VAL["Input Validator + Rate Limiters"]
+    CTRL["Recommendation Controller"]
+    SVC["recommendation.service.js (Scoped Micro-Cache)"]
+    SIM["similarity.service.js (TF-IDF + Cosine)"]
+    BEH["behaviour.service.js (Decay + Eligible Orders)"]
+    COL["collaborative.service.js (Co-Occurrence Aggregations)"]
+    RNK["ranking.service.js (Hybrid + Diversity + Explanations)"]
+  end
+
+  subgraph DB["MongoDB Atlas"]
+    P[("Products")]
+    O[("Orders")]
+    UIX[("UserInteractions (TTL 90d)")]
+    U[("Users")]
+  end
+
+  UI --> RC
+  RC --> PX --> AUTH
+  RC --> AUTH
+  AUTH --> VAL --> CTRL --> SVC
+  SVC --> SIM
+  SVC --> BEH
+  SVC --> COL
+  SIM --> RNK
+  BEH --> RNK
+  COL --> RNK
+  SVC --> P
+  BEH --> O
+  BEH --> UIX
+  COL --> O
+  COL --> UIX
+  AUTH --> U
+```
+
+### Recommendation Data-Flow Diagram
+
+```mermaid
+sequenceDiagram
+  actor User as Shopper / Guest
+  participant FE as Storefront
+  participant API as /api/v1/recommendations
+  participant DB as MongoDB
+
+  User->>FE: View / Search / Add to Cart
+  FE->>API: POST /interactions (Bearer JWT or signed X-Guest-Session)
+  API->>API: Reject 'purchase', validate payload, check opt-out
+  API->>DB: Insert UserInteraction (unique bucketed dedupeKey)
+  API->>API: Invalidate per-instance actor cache
+
+  User->>FE: Visit Home / Product / Cart
+  FE->>API: GET /personalized (or /similar, /frequently-bought-together, /trending)
+  API->>DB: Check authoritative User.personalizationEnabled & clearedAt
+  API->>DB: Load bounded catalog + interactions + eligible orders
+  API->>API: Compute TF-IDF, decayed profile, co-occurrence, hybrid score
+  API->>API: Exclude inactive/OOS, diversify categories, pick honest reason
+  API-->>FE: Ranked items + reason labels + basis metadata
+```
+
+### How Ranking Works
+
+1. **Content-Based Filtering (`similarity.service.js`):**
+   - Tokenizes `name` (×3), `category` (×2), optional `brand` (×2.5), optional `tags` (×2), optional `attributes` (×1), and `description` (×1) with stop-word removal and conservative suffix normalization.
+   - Builds sublinear TF × smoothed IDF vectors: $\text{idf}(t) = \ln\left(\frac{N + 1}{\text{df}(t) + 1}\right) + 1$.
+   - Computes sparse L2-normalized **cosine similarity** in `[0, 1]` plus exact category match and Gaussian log-price proximity:
+     $\text{priceSim}(a, b) = \exp\left(-\frac{(\ln p_a - \ln p_b)^2}{2\sigma^2}\right)$
+   - Handles missing optional fields (`brand`, `tags`, `attributes`) and identical demo prices (e.g. ₹1) cleanly with zero division-by-zero errors.
+
+2. **Behaviour Weighting & Recency Decay (`behaviour.service.js`):**
+   - Configurable default intent weights (`server/src/config/recommendations.js`): `view: +1`, `search: +2`, `wishlist: +3` *(reserved; no wishlist feature currently exists)*, `add_to_cart: +5`, `remove_from_cart: -2`, `purchase: +10`.
+   - Exponential recency decay with a 14-day half-life: $w(t) = w_{\text{base}} \cdot e^{-\ln(2)\,\Delta t / t_{1/2}}$.
+   - **Trusted purchase signals only:** Client-submitted `purchase` events return HTTP `400`. Purchase signals are derived strictly from backend `Order` documents matching `buildEligibleOrderFilter()`:
+     - Included: paid, non-cancelled `razorpay` orders and non-cancelled, non-failed `cod` orders.
+     - Excluded: cancelled orders, failed payments, unpaid online orders, and `demo` transactions.
+
+3. **Item-to-Item Collaborative Filtering (`collaborative.service.js`):**
+   - Computes normalized cosine co-occurrence over distinct buyer/actor baskets using bounded MongoDB aggregations:
+     $\text{co}(i, j) = \frac{|U_i \cap U_j|}{\sqrt{|U_i|\cdot|U_j|}}$
+   - Enforces minimum support and co-occurrence thresholds (`>= 2`).
+   - **Truthful fallback labels:** `frequently-bought-together` returns `basis: 'co_purchase'` (*Frequently Bought Together*), `'co_interaction'` (*Often Explored Together*), or `'related_fallback'` (*Related Products You May Consider*) — never misrepresenting sparse data.
+
+4. **Hybrid Ranking & Cold-Start Strategy (`ranking.service.js`):**
+   $S(u, p) = w_c\,C(u,p) + w_b\,B(u,p) + w_{cf}\,CF(u,p) + w_p\,P(p) + w_r\,R(u,p)$
+   - Default weights: `content: 0.30`, `behaviour: 0.25`, `collaborative: 0.20`, `popularity: 0.15`, `recency: 0.10`.
+   - **Cold-start renormalization:** Missing signals (e.g. new user, guest with no activity, sparse co-purchases) are removed from the denominator so active weights always sum to `1.0`.
+   - Enforces active & `stock > 0` filtering, deduplication, soft category-diversity capping (max 2 per category before relaxing for small catalogs), repetition dampening, deterministic tie-breaking (`score DESC, rating DESC, numReviews DESC, _id ASC`), and explanations mapped strictly to the dominant signal.
+
+### Database Schema & Indexes
+
+- **New collection `userinteractions` (`server/src/models/UserInteraction.js`):**
+  - `user` (ObjectId ref `User`), `guestId` (opaque UUID string), `eventType` (`view | search | add_to_cart | remove_from_cart`), `product` (ObjectId ref `Product`), `category`, `searchQuery` (PII-sanitized & length-bounded), `dedupeKey`, `createdAt`.
+  - Indexes: unique `{ dedupeKey: 1 }`, `{ user: 1, createdAt: -1 }`, `{ guestId: 1, createdAt: -1 }`, `{ eventType: 1, product: 1, createdAt: -1 }`, `{ eventType: 1, createdAt: -1 }`, and TTL `{ createdAt: 1 }` (`expireAfterSeconds: 7776000` = 90 days).
+- **Additive optional fields (zero migration/backfill required):**
+  - `Product`: `brand`, `tags`, `attributes`.
+  - `User`: `personalizationEnabled` (default `true`), `personalizationClearedAt` (default `null`).
+
+### API Endpoints (`/api/v1/recommendations`)
+
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/guest-session` | Public (rate-limited) | Issue HMAC-SHA256 signed opaque guest session token |
+| `GET` | `/personalized` | Optional JWT / signed guest | Hybrid personalized feed (cold-start fallback supported) |
+| `GET` | `/similar/:id` | Public | Content-based similar products (ObjectId or slug) |
+| `GET` | `/frequently-bought-together/:id` | Public | Co-purchase / co-interaction / related fallback |
+| `GET` | `/trending` | Public | Time-decayed engagement + eligible orders (or rating fallback) |
+| `GET` | `/recently-viewed` | Optional JWT / signed guest | Chronological deduped recent views with live stock |
+| `POST` | `/interactions` | JWT or signed guest | Track `view`, `search`, `add_to_cart`, `remove_from_cart` (`purchase` rejected) |
+| `DELETE` | `/history` | JWT or signed guest | Delete interactions & stamp `personalizationClearedAt` |
+| `GET` / `PATCH` | `/preferences` | JWT required | Read/toggle `personalizationEnabled` |
+
+### Privacy, Security & Serverless Caching
+
+- **Signed guest sessions:** Raw unsigned `X-Guest-Id` UUIDs are rejected. Guest tokens are HMAC-SHA256 signed (`v1.<payload>.<sig>`) using a purpose-separated key derived from `RECOMMENDATION_GUEST_SECRET` (or `JWT_SECRET` when unset) and verified with `crypto.timingSafeEqual`.
+- **Reset-on-login isolation:** On sign-in, sign-out, or account switch, the client immediately purges its guest token and local dedupe cache — guest activity is **never** automatically imported into authenticated accounts.
+- **No cross-account leaks & instant opt-out:** Authoritative `User.personalizationEnabled` and `User.personalizationClearedAt` are always read from MongoDB before touching the per-instance micro-cache. Clearing history deletes interactions and stamps `personalizationClearedAt` without deleting real `Order` receipts.
+- **Vercel serverless awareness:** The in-memory `ScopedMicroCache` (15s personalized / 30s public TTL, max 250 entries) is strictly opportunistic per instance and is **not** shared or persistent across serverless instances. Vercel branch previews route through `client/api/preview-recommendations.js` (same-origin, strict route/method allowlist, no cookie forwarding) to avoid CORS errors.
+- **Failure isolation:** Recommendation API failures degrade safely to empty/fallback payloads so authentication, browsing, cart, checkout, and payments are never interrupted.
+
+### Complexity Analysis
+
+Let $N$ = bounded catalog size ($le 250$), $L$ = average tokens per product, $H$ = bounded user history ($le 200$ events + $le 50$ orders), $B$ = bounded co-occurrence orders ($le 500$).
+
+- **TF-IDF Indexing:** $O(N \cdot L)$ time, $O(N \cdot L)$ space (cached per instance for 30s).
+- **Similarity / Hybrid Ranking:** $O(N \cdot \bar{t})$ where $\bar{t}$ is sparse vector overlap, plus $O(N \log N)$ deterministic sort.
+- **Collaborative Filtering:** Bounded MongoDB `$match -> $sort -> $limit -> $group` aggregation; $O(B \cdot \bar{k}^2)$ worst-case basket counting in memory where $\bar{k}$ is items per order.
+
+### Measured Performance Benchmarks
+
+Measured locally on **Node.js `v26.3.0` (win32)** against an isolated `MongoMemoryReplSet` via `npm --prefix server run benchmark:recommendations` *(these are local in-memory measurements, not production Atlas network latencies)*:
+
+| Scenario (Fixture) | Operation | p50 | p95 | p99 |
+| :--- | :--- | ---: | ---: | ---: |
+| **Current catalog** (17 products, 25 users, 300 interactions, 60 orders) | `personalized` (uncached) | 9.50 ms | 12.53 ms | 14.49 ms |
+| | `personalized` (micro-cached) | 0.55 ms | 1.10 ms | 1.72 ms |
+| | `similar` (uncached) | 1.83 ms | 3.72 ms | 4.07 ms |
+| | `frequently-bought-together` (uncached) | 2.35 ms | 3.21 ms | 3.61 ms |
+| | `trending` (uncached) | 3.53 ms | 4.75 ms | 6.38 ms |
+| | `recently-viewed` | 2.18 ms | 3.16 ms | 4.11 ms |
+| **Growth scale** (120 products, 80 users, 2,000 interactions, 300 orders) | `personalized` (uncached) | 16.22 ms | 18.86 ms | 22.96 ms |
+| | `personalized` (micro-cached) | 0.43 ms | 1.16 ms | 1.31 ms |
+| | `similar` (uncached) | 3.72 ms | 4.96 ms | 9.85 ms |
+| | `frequently-bought-together` (uncached) | 3.90 ms | 5.96 ms | 6.73 ms |
+| | `trending` (uncached) | 11.84 ms | 18.55 ms | 19.49 ms |
+| | `recently-viewed` | 1.20 ms | 2.68 ms | 3.24 ms |
+
+### Testing Commands
+
+```powershell
+# Recommendation unit + HTTP/MongoDB integration suite (19 tests)
+npm --prefix server run test:recommendations
+
+# Reproducible isolated performance benchmark
+npm --prefix server run benchmark:recommendations
+
+# Existing regression suites
+npm --prefix server run test:checkout
+npm --prefix server run test:email
+npm --prefix client test
+npm --prefix client run build
+```
+
+### Current Limitations & Future Improvements
+
+- **Small catalog / sparse history:** With 17 seeded products (many sharing ₹1 test pricing), collaborative filtering naturally falls back to `related_fallback` until genuine multi-buyer orders accumulate.
+- **No precomputed offline batch matrix:** Item-to-item co-occurrence runs bounded aggregations on read. At 10k+ products, move to scheduled materialized item-similarity documents or Redis caching.
+- **No wishlist signal yet:** The `wishlist` weight slot is reserved in `config/recommendations.js` but inactive until a wishlist feature exists.
+- **Cross-instance cache coherence:** Micro-cache invalidation is per Vercel instance; global invalidation relies on authoritative MongoDB `personalizationEnabled` / `personalizationClearedAt` checks (or Redis pub/sub in a future iteration).
+
+### Interview Talking Points (Recommendation Engine)
+
+- **Why hybrid instead of pure collaborative filtering?** Solves cold-start for new users and small catalogs immediately via TF-IDF content similarity and Bayesian popularity, while smoothly blending real co-purchase signals once thresholds are met.
+- **Why reject client `purchase` events?** Prevents metric spoofing; deriving purchase intent solely from non-cancelled paid Razorpay / valid COD `Order` documents guarantees data integrity.
+- **How did you secure guest recommendations without login?** HMAC-SHA256 signed opaque guest tokens verified with `timingSafeEqual`, unsigned UUID rejection, and strict reset-on-login isolation so sessions never bleed across accounts.
+- **How did you keep it honest in the UI?** UI headings reflect the exact backend `basis` flag (*Frequently Bought Together* vs *Related Products You May Consider*, *Trending Products* vs *Top-Rated Products*) and card chips reflect the dominant scoring signal.
+
 ## Remaining Production-Hardening Considerations
 
 For a full enterprise production release beyond the placement portfolio scope:
