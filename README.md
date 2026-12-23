@@ -21,7 +21,7 @@ The dynamic program retains the cheapest partial kit per rating sum. With rating
 
 Run `npm --prefix client ci` followed by `npm --prefix client test`. The suite compares the optimizer with exhaustive search on 300 deterministic small catalogs and checks inventory changes and exact price boundaries.
 
-On Vercel previews, a GET-only function relays public catalog reads without forwarding credentials. Production uses the existing API directly.
+On Vercel previews, a GET-only function relays public catalog reads. A separate same-origin endpoint handles sign-in, registration and session checks against the live ShopSphere account service. Registration creates a real store account. Production uses the existing API directly.
 
 ## Reproduce a last-item race
 
