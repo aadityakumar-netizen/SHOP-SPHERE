@@ -1,4 +1,12 @@
+import axios from 'axios';
 import api from './api';
+
+function catalogGet(path, params = {}) {
+  if (import.meta.env.VITE_VERCEL_ENV === 'preview' && !params.includeInactive) {
+    return axios.get('/api/preview-catalog', { params: { ...params, path }, timeout: 12000 });
+  }
+  return api.get(path, { params });
+}
 
 export const productService = {
   /**
@@ -6,8 +14,27 @@ export const productService = {
    * @param {Object} params - Query parameters { search, category, sort, inStockOnly, page, limit }
    */
   async getProducts(params = {}) {
-    const response = await api.get('/products', { params });
+    const response = await catalogGet('/products', params);
     return response.data;
+  },
+
+  // Kit recommendations require all pages, including categories with no stock.
+  async getKitCatalog() {
+    const products = new Map();
+    let totalPages = 1;
+    for (let page = 1; page <= totalPages; page++) {
+      const data = await productService.getProducts({ page, limit: 50, sort: 'name-asc' });
+      if (!Array.isArray(data.products) || !Number.isInteger(data.totalPages) ||
+          (page > 1 && data.totalPages !== totalPages)) {
+        throw new Error('The catalog changed while loading.');
+      }
+      totalPages = data.totalPages;
+      for (const p of data.products) products.set(p._id, p);
+      if (page >= totalPages && products.size !== data.totalProducts) {
+        throw new Error('The catalog changed while loading.');
+      }
+    }
+    return Array.from(products.values());
   },
 
   /**
@@ -15,7 +42,7 @@ export const productService = {
    * @param {string} idOrSlug - MongoDB ObjectId or product slug
    */
   async getProductById(idOrSlug) {
-    const response = await api.get(`/products/${idOrSlug}`);
+    const response = await catalogGet(`/products/${idOrSlug}`);
     return response.data;
   },
 
@@ -23,7 +50,7 @@ export const productService = {
    * Fetch distinct product categories
    */
   async getCategories() {
-    const response = await api.get('/products/categories');
+    const response = await catalogGet('/products/categories');
     return response.data;
   },
 };

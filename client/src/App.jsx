@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import RootLayout from './layouts/RootLayout';
 import HomePage from './pages/HomePage';
+import KitPage from './pages/KitPage';
 import CatalogPage from './pages/CatalogPage';
 import ProductDetailsPage from './pages/ProductDetailsPage';
 import CartPage from './pages/CartPage';
@@ -25,6 +26,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<RootLayout />}>
               <Route index element={<HomePage />} />
+              <Route path="kit" element={<KitPage />} />
               <Route path="products" element={<CatalogPage />} />
               <Route path="products/:id" element={<ProductDetailsPage />} />
               <Route path="cart" element={<CartPage />} />

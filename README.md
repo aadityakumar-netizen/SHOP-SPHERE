@@ -9,7 +9,19 @@
 [![Razorpay](https://img.shields.io/badge/Razorpay-Test%20Mode-0C2340.svg)](https://razorpay.com/)
 [![License: ISC](https://img.shields.io/badge/License-ISC-yellow.svg)](https://opensource.org/licenses/ISC)
 
-**ShopSphere** is a MERN storefront with Razorpay test checkout and cash on delivery. Each cart has a checkout ID so a customer can safely retry after losing a connection.
+**ShopSphere** helps shoppers assemble a tech kit within a budget and checks stock when they place an order. A shopper can retry checkout after losing a connection without reserving the items twice.
+
+## Try the budget kit builder
+
+Open `/kit?budget=10000` in the storefront. Choose categories, change the spending limit, then lock a product or swap it for an alternative. The kit updates without a login. A budget below the cheapest possible combination shows the exact shortfall.
+
+The [optimizer](client/src/utils/kit.js) solves a multiple-choice knapsack problem. Each selected category contributes one item. The goal is to maximize the sum of the displayed ratings, with lower price breaking ties. It considers stock left after the current cart and honors locked items. Prices use integer paise.
+
+The dynamic program retains the cheapest partial kit per rating sum. With ratings measured in tenths of a star, after `k` categories the table has at most `50k + 1` entries. This bound is independent of the budget. The browser checks the chosen items against a fresh catalog before adding the entire kit. Inventory is only reserved during checkout.
+
+Run `npm --prefix client ci` followed by `npm --prefix client test`. The suite compares the optimizer with exhaustive search on 300 deterministic small catalogs and checks inventory changes and exact price boundaries.
+
+On Vercel previews, a GET-only function relays public catalog reads without forwarding credentials. Production uses the existing API directly.
 
 ## Reproduce a last-item race
 

@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import ProductCardSkeleton from '../components/ProductCardSkeleton';
+import { budgets, defaultBudget } from '../utils/kit';
 import productService from '../services/productService';
 import {
+  Layers,
   Headphones,
   Watch,
   Laptop,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
+  const [budget, setBudget] = useState(defaultBudget);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -61,31 +64,41 @@ export default function HomePage() {
 
   return (
     <div className="space-y-8">
-      {/* Promotional Hero Banner */}
-      <section className="relative overflow-hidden rounded-xl bg-gradient-to-r from-slate-900 via-[#1e293b] to-slate-900 text-white shadow-sm border border-slate-800">
-        <div className="p-6 sm:p-10 md:p-12 max-w-2xl space-y-4">
-          <span className="inline-block px-3 py-1 bg-amber-400 text-slate-950 text-xs font-bold rounded-sm tracking-wide uppercase">
-            Top Picks
-          </span>
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
-            Electronics, Audio & Everyday Tech
-          </h1>
-          <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-            Discover precision wireless audio, smart wearables, and desktop essentials. Real-time inventory with secure checkout.
+      <section className="relative isolate overflow-hidden rounded-2xl bg-[#ffda36] text-slate-950">
+        <div className="absolute inset-y-0 right-0 w-1/2 hidden md:block -z-10">
+          <img alt="" className="h-full w-full object-cover" fetchPriority="high"
+            src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#ffda36] via-transparent to-transparent" />
+        </div>
+        <div className="p-5 sm:p-8 lg:px-12 lg:py-10 md:w-[56%]">
+          <p className="text-sm tracking-widest font-bold uppercase flex items-center gap-2">
+            <Layers size={18} /> Smart kit builder
           </p>
-          <div className="pt-2">
-            <Link
-              to="/products"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-md bg-amber-400 hover:bg-amber-500 text-slate-950 text-sm font-bold shadow transition-colors"
-            >
-              <span>Explore All Products</span>
-              <ArrowRight className="w-4 h-4" />
+          <h1 className="mt-3 text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight">
+            Your tech. Your budget.
+          </h1>
+          <p className="my-4 text-base max-w-md leading-relaxed">
+            Pick a spending limit. Get a set of top-rated gear that fits it, then swap items to make it yours.
+          </p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Starting budget">
+            {budgets.map(n => (
+              <button key={n} type="button" onClick={() => setBudget(n)} aria-pressed={n === budget}
+                className={'rounded-full border font-semibold text-sm px-3 sm:px-4 py-2 ' +
+                  (n === budget ? 'border-slate-950 bg-white' : 'border-black/35 hover:bg-white/40')}>
+                ₹{n.toLocaleString('en-IN')}
+              </button>
+            ))}
+          </div>
+          <div className="mt-5 flex items-center flex-wrap gap-4 sm:gap-6">
+            <Link to={'/kit?budget=' + budget}
+              className="bg-slate-950 text-white px-5 py-3 rounded-xl text-base font-bold hover:bg-slate-800">
+              Build my kit
+            </Link>
+            <Link to="/products" className="font-semibold text-sm underline underline-offset-4">
+              Browse all products
             </Link>
           </div>
         </div>
-
-        {/* Decorative subtle pattern */}
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-gradient-to-l from-amber-500/10 to-transparent pointer-events-none hidden md:block"></div>
       </section>
 
       {/* Category Quick Browse Grid */}
