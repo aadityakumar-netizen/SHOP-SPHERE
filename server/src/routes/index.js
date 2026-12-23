@@ -5,6 +5,7 @@ import authRouter from './auth.routes.js';
 import orderRouter from './order.routes.js';
 import paymentRouter from './payment.routes.js';
 import adminRouter from './admin.routes.js';
+import recommendationRouter from './recommendation.routes.js';
 
 const router = express.Router();
 
@@ -26,6 +27,9 @@ router.use('/payments', paymentRouter);
 // Admin dashboard & order fulfillment management
 router.use('/admin', adminRouter);
 
+// Personalized product recommendation engine
+router.use('/recommendations', recommendationRouter);
+
 // Base API route
 router.get('/', (req, res) => {
   res.json({
@@ -39,6 +43,7 @@ router.get('/', (req, res) => {
       orders: '/api/v1/orders',
       payments: '/api/v1/payments',
       admin: '/api/v1/admin',
+      recommendations: '/api/v1/recommendations',
     },
     phase: 'Phase 6: Order History, Admin Dashboard & Order Management Active',
   });
