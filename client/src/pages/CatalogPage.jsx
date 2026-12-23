@@ -67,7 +67,7 @@ export default function CatalogPage() {
       setTotalPages(data.totalPages || 1);
       setTotalProducts(data.totalProducts || 0);
     } catch (err) {
-      setError(err.message || 'Failed to load products from server');
+      setError(err.response?.data?.message || err.message || 'Failed to load products from server');
     } finally {
       setLoading(false);
     }
@@ -177,7 +177,7 @@ export default function CatalogPage() {
             <ProductCardSkeleton key={i} />
           ))}
         </div>
-      ) : products.length > 0 ? (
+      ) : error ? null : products.length > 0 ? (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
             {products.map((product) => (

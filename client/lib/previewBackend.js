@@ -1,13 +1,19 @@
-// Server-only shared transport for the isolated recommendation preview.
-// The branch alias is stable between preview redeployments. Never fall back
-// to the production backend, even when a preview environment variable is missing.
+// Server-only shared transport for the isolated preview database.
+// The approved recommendations backend alias is stable between deployments.
+// Branch-specific frontend configuration does not inherit from another branch.
+// The redesign branch explicitly shares that isolated backend, independently of
+// VITE_API_URL (which may be inherited from production). Other preview branches
+// still require explicit matching configuration. No destination is user input.
 const PREVIEW_API = 'https://shopsphere-backend-git-fe-a9dda7-adityahorizon04-2959s-projects.vercel.app/api/v1';
 
 export class PreviewBackendConfigurationError extends Error {}
 
 // Only call after validating the route/method at the proxy boundary.
 export function previewBackend(req, path) {
-  const configured = process.env.VITE_API_URL?.trim().replace(/\/+$/, '');
+  const isRedesign = process.env.VERCEL_GIT_COMMIT_REF === 'feat/ui-ux-redesign';
+  const configured = isRedesign
+    ? PREVIEW_API
+    : process.env.VITE_API_URL?.trim().replace(/\/+$/, '');
   if (process.env.VERCEL_ENV !== 'preview' || configured !== PREVIEW_API) {
     throw new PreviewBackendConfigurationError('Isolated preview API is not configured.');
   }
@@ -22,7 +28,7 @@ export function previewBackend(req, path) {
   }
 
   return {
-    url: new URL(PREVIEW_API + path),
+    url: new URL(configured + path),
     headers: {
       Accept: 'application/json',
       'x-vercel-trusted-oidc-idp-token': identity,

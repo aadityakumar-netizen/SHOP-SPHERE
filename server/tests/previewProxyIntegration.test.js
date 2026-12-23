@@ -8,11 +8,12 @@ import previewAuth from '../../client/api/preview-auth.js';
 import previewCatalog from '../../client/api/preview-catalog.js';
 import previewRecommendations from '../../client/api/preview-recommendations.js';
 import previewStore from '../../client/api/preview-store.js';
+import { availableProducts, buildKit } from '../../client/src/utils/kit.js';
 
 const previewApi = 'https://shopsphere-backend-git-fe-a9dda7-adityahorizon04-2959s-projects.vercel.app/api/v1';
 const serviceIdentity = 'integration.fixture.identity';
 
-test('isolated preview flow: products, categories, registration, login, interactions, recommendations and order history', async t => {
+test('redesign preview without branch API variable: catalog, categories, priced kit, auth, recommendations and order history', async t => {
   const db = await MongoMemoryReplSet.create({
     replSet: { count: 1, args: process.platform === 'win32' ? [] :
       ['--nounixsocket', '--setParameter', 'diagnosticDataCollectionEnabled=false'] },
@@ -25,12 +26,13 @@ test('isolated preview flow: products, categories, registration, login, interact
   });
 
   Object.assign(process.env, {
-    NODE_ENV: 'test', VERCEL_ENV: 'preview', VITE_API_URL: previewApi,
+    NODE_ENV: 'test', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'feat/ui-ux-redesign',
     MONGODB_URI: db.getUri('shopsphere_preview'), JWT_SECRET: randomUUID() + randomUUID(),
     RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', RAZORPAY_WEBHOOK_SECRET: '',
     RESEND_API_KEY: '', EMAIL_FROM: '', RECOMMENDATION_GUEST_SECRET: randomUUID(),
   });
 
+  delete process.env.VITE_API_URL;
   const { default: app } = await import('../src/app.js');
   const { default: connectDB } = await import('../src/config/db.js');
   const { default: Product } = await import('../src/models/Product.js');
@@ -79,6 +81,13 @@ test('isolated preview flow: products, categories, registration, login, interact
 
   const catalog = await invoke(previewCatalog, 'GET', { path: '/products', limit: 50 });
   assert.equal(catalog.products.length, 15);
+  assert.equal(catalog.totalPages, 1);
+  assert.equal(catalog.totalProducts, 15);
+  const kit = buildKit(availableProducts(catalog.products, []), ['Audio', 'Photography'], 500000);
+  assert.equal(kit.state, 'ready');
+  assert.equal(kit.items.length, 2);
+  assert.ok(kit.total > 0 && kit.total <= 500000);
+  assert.equal(kit.total, kit.items.reduce((sum, item) => sum + item.pricePaise, 0));
   const categories = await invoke(previewCatalog, 'GET', { path: '/products/categories' });
   assert.deepEqual(categories.categories, ['Audio', 'Photography']);
 
@@ -104,7 +113,7 @@ test('isolated preview flow: products, categories, registration, login, interact
   assert.equal(recommendations.items[0].product.category, 'Audio');
 
   await invoke(previewStore, 'POST', { path: '/orders/validate-cart' },
-    { items: [{ productId: String(products[0]._id), quantity: 1 }] });
+    { items: kit.items.map(item => ({ productId: item._id, quantity: 1 })) });
   await invoke(previewStore, 'GET', { path: '/orders/my' }, undefined, login.token);
   assert.equal(requests.callCount(), 10);
 });

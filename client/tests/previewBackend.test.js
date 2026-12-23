@@ -3,6 +3,7 @@ import test from 'node:test';
 import previewAuth from '../api/preview-auth.js';
 import previewCatalog from '../api/preview-catalog.js';
 import previewRecommendations from '../api/preview-recommendations.js';
+import previewStore from '../api/preview-store.js';
 
 const previewApi = 'https://shopsphere-backend-git-fe-a9dda7-adityahorizon04-2959s-projects.vercel.app/api/v1';
 const oidc = 'runtime.fixture.token';
@@ -11,12 +12,14 @@ const routes = [
   [previewAuth, 'POST', 'action=login', '/auth/login'],
   [previewCatalog, 'GET', 'path=/products&limit=3', '/products?limit=3'],
   [previewRecommendations, 'GET', 'path=/trending&limit=4', '/recommendations/trending?limit=4'],
+  [previewStore, 'GET', 'path=/health', '/health'],
 ];
 
 function setup(t) {
   const env = { ...process.env };
   t.after(() => { process.env = env; });
   process.env.VERCEL_ENV = 'preview';
+  delete process.env.VERCEL_GIT_COMMIT_REF;
   process.env.VITE_API_URL = previewApi;
   return t.mock.method(globalThis, 'fetch', async () =>
     Response.json({ success: true }));
@@ -47,7 +50,7 @@ async function call(route, overrides = {}) {
   return res;
 }
 
-test('all three preview proxies send runtime OIDC to the exact isolated backend only', async t => {
+test('all four preview proxies send runtime OIDC to the exact isolated backend only', async t => {
   const fetchMock = setup(t);
   process.env.VITE_API_URL = previewApi + '/';
   for (const route of routes) {
@@ -63,10 +66,10 @@ test('all three preview proxies send runtime OIDC to the exact isolated backend 
     assert.equal(options.cache, 'no-store');
     assert.ok(!JSON.stringify(res.data).includes(oidc));
   }
-  assert.equal(fetchMock.mock.callCount(), 3);
+  assert.equal(fetchMock.mock.callCount(), 4);
 });
 
-test('all three proxies fail closed on missing, production, wrong-origin or malformed API configuration', async t => {
+test('all four proxies fail closed on missing, production, wrong-origin or malformed API configuration', async t => {
   const fetchMock = setup(t);
   for (const bad of [undefined, '', 'https://shopsphere-backend-roan.vercel.app/api/v1',
     'https://example.invalid/api/v1', 'http://' + previewApi.slice(8),
@@ -79,7 +82,7 @@ test('all three proxies fail closed on missing, production, wrong-origin or malf
   assert.equal(fetchMock.mock.callCount(), 0);
 });
 
-test('all three proxies reject missing/malformed runtime identity even with caller-supplied trusted header', async t => {
+test('all four proxies reject missing/malformed runtime identity even with caller-supplied trusted header', async t => {
   const fetchMock = setup(t);
   // Even a build-time OIDC value must not replace the invocation identity.
   process.env.VERCEL_OIDC_TOKEN = 'stale.build.token';
@@ -93,7 +96,7 @@ test('all three proxies reject missing/malformed runtime identity even with call
   assert.equal(fetchMock.mock.callCount(), 0);
 });
 
-test('all three proxies are disabled in production', async t => {
+test('all four proxies are disabled in production', async t => {
   const fetchMock = setup(t);
   process.env.VERCEL_ENV = 'production';
   for (const route of routes) assert.equal((await call(route)).code, 404);
@@ -145,4 +148,42 @@ test('recommendation guest creation, tracking, reads and privacy operations use 
     assert.equal(options.headers['X-Guest-Session'], auth['x-guest-session']);
     assert.equal(options.headers.Authorization, auth.authorization);
   }
+});
+
+test('redesign preview uses its explicit isolated backend even without inherited branch configuration', async t => {
+  const fetchMock = setup(t);
+  process.env.VERCEL_GIT_COMMIT_REF = 'feat/ui-ux-redesign';
+  for (const inherited of [undefined, '', 'https://shopsphere-backend-roan.vercel.app/api/v1',
+    'https://example.invalid/api/v1', previewApi]) {
+    if (inherited === undefined) delete process.env.VITE_API_URL;
+    else process.env.VITE_API_URL = inherited;
+    for (const route of routes) {
+      const res = await call(route);
+      assert.equal(res.code, 200);
+      const [url, options] = fetchMock.mock.calls.at(-1).arguments;
+      assert.equal(String(url), previewApi + route[3]);
+      assert.equal(options.headers[outboundIdentityHeader], oidc);
+      assert.equal(options.redirect, 'error');
+    }
+  }
+  assert.equal(fetchMock.mock.callCount(), 20);
+});
+
+test('redesign branch identity cannot be supplied by caller or bypass runtime identity/environment', async t => {
+  const fetchMock = setup(t);
+  delete process.env.VITE_API_URL;
+  for (const branch of [undefined, 'feat/personalized-recommendations', 'feat/flash-sale', 'feat/ui-ux-redesign-copy']) {
+    if (branch === undefined) delete process.env.VERCEL_GIT_COMMIT_REF;
+    else process.env.VERCEL_GIT_COMMIT_REF = branch;
+    for (const route of routes) {
+      assert.equal((await call(route, {'x-vercel-git-commit-ref': 'feat/ui-ux-redesign'})).code, 503);
+    }
+  }
+  process.env.VERCEL_GIT_COMMIT_REF = 'feat/ui-ux-redesign';
+  for (const route of routes) {
+    assert.equal((await call(route, {'x-vercel-oidc-token': undefined})).code, 503);
+  }
+  process.env.VERCEL_ENV = 'production';
+  for (const route of routes) assert.equal((await call(route)).code, 404);
+  assert.equal(fetchMock.mock.callCount(), 0);
 });
