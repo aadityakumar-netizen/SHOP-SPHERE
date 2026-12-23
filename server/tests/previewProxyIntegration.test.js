@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
+import mongoose from 'mongoose';
+import previewAuth from '../../client/api/preview-auth.js';
+import previewCatalog from '../../client/api/preview-catalog.js';
+import previewRecommendations from '../../client/api/preview-recommendations.js';
+import previewStore from '../../client/api/preview-store.js';
+
+const previewApi = 'https://shopsphere-backend-git-fe-a9dda7-adityahorizon04-2959s-projects.vercel.app/api/v1';
+const serviceIdentity = 'integration.fixture.identity';
+
+test('isolated preview flow: products, categories, registration, login, interactions, recommendations and order history', async t => {
+  const db = await MongoMemoryReplSet.create({
+    replSet: { count: 1, args: process.platform === 'win32' ? [] :
+      ['--nounixsocket', '--setParameter', 'diagnosticDataCollectionEnabled=false'] },
+  });
+  let server;
+  t.after(async () => {
+    if (server) await new Promise(resolve => server.close(resolve));
+    await mongoose.disconnect();
+    await db.stop();
+  });
+
+  Object.assign(process.env, {
+    NODE_ENV: 'test', VERCEL_ENV: 'preview', VITE_API_URL: previewApi,
+    MONGODB_URI: db.getUri('shopsphere_preview'), JWT_SECRET: randomUUID() + randomUUID(),
+    RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', RAZORPAY_WEBHOOK_SECRET: '',
+    RESEND_API_KEY: '', EMAIL_FROM: '', RECOMMENDATION_GUEST_SECRET: randomUUID(),
+  });
+
+  const { default: app } = await import('../src/app.js');
+  const { default: connectDB } = await import('../src/config/db.js');
+  const { default: Product } = await import('../src/models/Product.js');
+  const { default: User } = await import('../src/models/User.js');
+  const { default: UserInteraction } = await import('../src/models/UserInteraction.js');
+  await connectDB();
+  assert.equal(mongoose.connection.name, 'shopsphere_preview');
+  await Promise.all([Product.init(), User.init(), UserInteraction.init()]);
+  const products = await Product.create(Array.from({ length: 15 }, (_, i) => ({
+    name: i < 8 ? 'Wireless Audio Headphone Model ' + i : 'Camera Lens Model ' + i,
+    category: i < 8 ? 'Audio' : 'Photography',
+    description: i < 8 ? 'Wireless Bluetooth audio headphones' : 'Optical camera photography lens',
+    pricePaise: 100000 + i * 1000, stock: 5, imageUrl: '/test.jpg',
+  })));
+
+  server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const realFetch = globalThis.fetch;
+  const local = 'http://127.0.0.1:' + server.address().port;
+  // Simulate Vercel accepting the service identity, then forward ONLY to the
+  // temporary local Express server. Never send a request to a deployed URL.
+  const requests = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.headers['x-vercel-trusted-oidc-idp-token'], serviceIdentity);
+    assert.ok(String(url).startsWith(previewApi + '/'));
+    assert.equal(options.redirect, 'error');
+    const target = new URL(url);
+    return realFetch(local + target.pathname + target.search, options);
+  }).mock;
+
+  async function invoke(handler, method, query, payload, token) {
+    const res = {
+      code: 200, headers: {}, setHeader(k, v) { this.headers[k] = v; },
+      status(n) { this.code = n; return this; }, json(data) { this.data = data; return this; }, end() { return this; },
+    };
+    await handler({
+      method, url: '/api/proxy?' + new URLSearchParams(query),
+      body: payload,
+      headers: {
+        'sec-fetch-site': 'same-origin', 'content-type': 'application/json',
+        'x-vercel-oidc-token': serviceIdentity, ...(token ? { authorization: 'Bearer ' + token } : {}),
+      },
+    }, res);
+    assert.ok(res.code >= 200 && res.code < 300, 'unexpected status: ' + res.code + ' (' + (res.data?.message || '') + ')');
+    return res.data;
+  }
+
+  const catalog = await invoke(previewCatalog, 'GET', { path: '/products', limit: 50 });
+  assert.equal(catalog.products.length, 15);
+  const categories = await invoke(previewCatalog, 'GET', { path: '/products/categories' });
+  assert.deepEqual(categories.categories, ['Audio', 'Photography']);
+
+  const email = 'preview-' + randomUUID() + '@example.invalid';
+  const password = 'FixturePass@12345';
+  const registration = await invoke(previewAuth, 'POST', { action: 'register' }, { name: 'Test Shopper', email, password });
+  const account = await User.findOne({ email });
+  assert.ok(account);
+  assert.equal(account.db.name, 'shopsphere_preview');
+  const login = await invoke(previewAuth, 'POST', { action: 'login' }, { email, password });
+  assert.equal(login.user.id, registration.user.id);
+  const profile = await invoke(previewAuth, 'GET', { action: 'me' }, undefined, login.token);
+  assert.equal(profile.user.email, email);
+
+  await invoke(previewRecommendations, 'POST', { path: '/interactions' },
+    { eventType: 'view', productId: String(products[0]._id) }, login.token);
+  await invoke(previewRecommendations, 'POST', { path: '/interactions' },
+    { eventType: 'add_to_cart', productId: String(products[1]._id) }, login.token);
+  assert.equal(await UserInteraction.countDocuments({ user: account._id }), 2);
+  const recommendations = await invoke(previewRecommendations, 'GET', { path: '/personalized', limit: 4 }, undefined, login.token);
+  assert.equal(recommendations.personalized, true);
+  assert.ok(recommendations.items.length > 0);
+  assert.equal(recommendations.items[0].product.category, 'Audio');
+
+  await invoke(previewStore, 'POST', { path: '/orders/validate-cart' },
+    { items: [{ productId: String(products[0]._id), quantity: 1 }] });
+  await invoke(previewStore, 'GET', { path: '/orders/my' }, undefined, login.token);
+  assert.equal(requests.callCount(), 10);
+});

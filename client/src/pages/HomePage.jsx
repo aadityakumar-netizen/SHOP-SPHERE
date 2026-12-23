@@ -2,6 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import ProductCardSkeleton from '../components/ProductCardSkeleton';
+import RecommendationSection from '../components/RecommendationSection';
+import recommendationService from '../services/recommendationService';
+import { useAuth } from '../context/AuthContext';
+import { useRecommendations } from '../context/RecommendationContext';
+import { getPersonalizedMeta, getTrendingMeta } from '../utils/recommendationHelpers';
 import { budgets, defaultBudget } from '../utils/kit';
 import productService from '../services/productService';
 import {
@@ -24,6 +29,13 @@ export default function HomePage() {
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [loading, setLoading] = useState(true);
+  const { isAuthenticated } = useAuth();
+  const { revision, personalizationEnabled, getActorContext, clearHistory } = useRecommendations();
+  const [personalized, setPersonalized] = useState({ items: [], personalized: false, personalizationEnabled: true });
+  const [trending, setTrending] = useState({ items: [], basis: 'popular_fallback' });
+  const [recentlyViewed, setRecentlyViewed] = useState([]);
+  const [recLoading, setRecLoading] = useState(true);
+  const [clearingRecent, setClearingRecent] = useState(false);
 
   // Category visual icons mapping
   const categoryIcons = {
@@ -61,6 +73,51 @@ export default function HomePage() {
     }
     loadData();
   }, [selectedCategory]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadRecommendations() {
+      setRecLoading(true);
+      const actor = getActorContext();
+      try {
+        const [persRes, trendRes, recentRes] = await Promise.all([
+          recommendationService.getPersonalized({ limit: 4, context: 'home', actor }),
+          recommendationService.getTrending({ limit: 4, days: 30 }),
+          recommendationService.getRecentlyViewed({ limit: 4, actor }),
+        ]);
+        if (!cancelled) {
+          if (persRes?.items) setPersonalized(persRes);
+          if (trendRes?.items) setTrending(trendRes);
+          if (recentRes?.items) setRecentlyViewed(recentRes.items);
+        }
+      } catch {
+        // Recommendation failures never block homepage browsing
+      } finally {
+        if (!cancelled) setRecLoading(false);
+      }
+    }
+    loadRecommendations();
+    return () => {
+      cancelled = true;
+    };
+  }, [revision, getActorContext]);
+
+  const handleClearRecent = async () => {
+    setClearingRecent(true);
+    try {
+      await clearHistory();
+      setRecentlyViewed([]);
+    } finally {
+      setClearingRecent(false);
+    }
+  };
+
+  const personalizedMeta = getPersonalizedMeta({
+    personalized: personalized.personalized,
+    personalizationEnabled: personalizationEnabled && personalized.personalizationEnabled !== false,
+    isAuthenticated,
+  });
+  const trendingMeta = getTrendingMeta(trending.basis);
 
   return (
     <div className="space-y-8">
@@ -100,6 +157,17 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Recommended for You */}
+      <RecommendationSection
+        id="recommended-for-you"
+        title={personalizedMeta.title}
+        subtitle={recLoading ? 'Loading tailored picks…' : personalizedMeta.subtitle}
+        badge={recLoading ? null : personalizedMeta.badge}
+        items={personalized.items}
+        loading={recLoading}
+        skeletonCount={4}
+      />
 
       {/* Category Quick Browse Grid */}
       <section className="space-y-3">
@@ -219,6 +287,39 @@ export default function HomePage() {
             )}
         </div>
       </section>
+
+      {/* Trending Products */}
+      <RecommendationSection
+        id="trending-products"
+        title={trendingMeta.title}
+        subtitle={recLoading ? 'Loading recent activity…' : trendingMeta.subtitle}
+        badge={recLoading ? null : trendingMeta.badge}
+        items={trending.items}
+        loading={recLoading}
+        skeletonCount={4}
+      />
+
+      {/* Recently Viewed */}
+      <RecommendationSection
+        id="recently-viewed"
+        title="Recently Viewed"
+        subtitle="Products you explored recently, in chronological order"
+        items={recentlyViewed}
+        loading={false}
+        showReasons={false}
+        action={
+          recentlyViewed.length > 0 ? (
+            <button
+              type="button"
+              onClick={handleClearRecent}
+              disabled={clearingRecent}
+              className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline disabled:opacity-50"
+            >
+              {clearingRecent ? 'Clearing...' : 'Clear history'}
+            </button>
+          ) : null
+        }
+      />
 
       {/* Customer Shopping Commitments / Trust Bar */}
       <section className="bg-white rounded-lg border border-slate-200 p-6 shadow-sm">

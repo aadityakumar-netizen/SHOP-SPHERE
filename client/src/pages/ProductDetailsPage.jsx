@@ -3,6 +3,10 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import productService from '../services/productService';
 import { useCart } from '../context/CartContext';
 import { formatCurrency } from '../utils/formatters';
+import RecommendationSection from '../components/RecommendationSection';
+import recommendationService from '../services/recommendationService';
+import { useRecommendations } from '../context/RecommendationContext';
+import { getFbtMeta } from '../utils/recommendationHelpers';
 import {
   Star,
   ShieldCheck,
@@ -26,6 +30,10 @@ export default function ProductDetailsPage() {
   const [error, setError] = useState(null);
   const [quantity, setQuantity] = useState(1);
   const [addedToast, setAddedToast] = useState(false);
+  const { trackEvent } = useRecommendations();
+  const [similarItems, setSimilarItems] = useState([]);
+  const [fbt, setFbt] = useState({ items: [], basis: 'none' });
+  const [recLoading, setRecLoading] = useState(false);
 
   useEffect(() => {
     async function fetchProduct() {
@@ -47,6 +55,35 @@ export default function ProductDetailsPage() {
 
     fetchProduct();
   }, [id]);
+
+  useEffect(() => {
+    if (!product?._id) return;
+    let cancelled = false;
+    trackEvent({ eventType: 'view', productId: product._id });
+    setRecLoading(true);
+    Promise.all([
+      recommendationService.getSimilar(product._id, { limit: 4 }),
+      recommendationService.getFrequentlyBoughtTogether(product._id, { limit: 4 }),
+    ])
+      .then(([simRes, fbtRes]) => {
+        if (!cancelled) {
+          setSimilarItems(simRes?.items || []);
+          setFbt({ items: fbtRes?.items || [], basis: fbtRes?.basis || 'none' });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSimilarItems([]);
+          setFbt({ items: [], basis: 'none' });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setRecLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [product?._id, trackEvent]);
 
   const handleAddToCart = () => {
     if (!product || product.stock === 0) return;
@@ -315,6 +352,33 @@ export default function ProductDetailsPage() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Frequently Bought Together / Related Suggestions */}
+      <div className="pt-6">
+        <RecommendationSection
+          id="fbt-products"
+          title={getFbtMeta(fbt.basis).title}
+          subtitle={getFbtMeta(fbt.basis).subtitle}
+          badge={fbt.items.length > 0 ? getFbtMeta(fbt.basis).badge : null}
+          items={fbt.items}
+          loading={recLoading}
+          skeletonCount={4}
+          compact
+        />
+      </div>
+
+      {/* Similar Products */}
+      <div className="pt-4 pb-2">
+        <RecommendationSection
+          id="similar-products"
+          title="Similar Products"
+          subtitle="Matched using category, description similarity, and price range"
+          items={similarItems}
+          loading={recLoading}
+          skeletonCount={4}
+          compact
+        />
       </div>
     </div>
   );

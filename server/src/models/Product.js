@@ -27,6 +27,22 @@ const productSchema = new mongoose.Schema(
       trim: true,
       index: true,
     },
+    // Optional recommendation metadata (never required; existing documents remain compatible)
+    brand: {
+      type: String,
+      trim: true,
+      maxlength: [100, 'Brand cannot exceed 100 characters'],
+      default: '',
+    },
+    tags: {
+      type: [String],
+      default: [],
+    },
+    attributes: {
+      type: Map,
+      of: String,
+      default: undefined,
+    },
     // Stored as integer paise for INR (e.g. ₹1,499.00 = 149900 paise) to prevent floating-point errors
     pricePaise: {
       type: Number,

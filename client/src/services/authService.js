@@ -1,11 +1,11 @@
 import api from './api';
+import { isPreview } from '../utils/previewMode';
 
 async function accountRequest(action, credentials) {
-  const preview = import.meta.env.VITE_VERCEL_ENV === 'preview';
   const response = await api.request({
     method: action === 'me' ? 'GET' : 'POST',
-    ...(preview
-      ? { baseURL: '/', url: 'api/preview-auth', params: { action }, timeout: 15000 }
+    ...(isPreview
+      ? { baseURL: '/', url: '/api/preview-auth', params: { action }, timeout: 15000 }
       : { url: '/auth/' + action }),
     data: credentials,
   });

@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import { RecommendationProvider } from './context/RecommendationContext';
 import RootLayout from './layouts/RootLayout';
 import HomePage from './pages/HomePage';
 import KitPage from './pages/KitPage';
@@ -21,6 +22,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 export default function App() {
   return (
     <AuthProvider>
+      <RecommendationProvider>
       <CartProvider>
         <BrowserRouter>
           <Routes>
@@ -77,6 +79,7 @@ export default function App() {
           </Routes>
         </BrowserRouter>
       </CartProvider>
+      </RecommendationProvider>
     </AuthProvider>
   );
 }

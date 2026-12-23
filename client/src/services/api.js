@@ -1,11 +1,13 @@
 import axios from 'axios';
+import { isPreview } from '../utils/previewMode';
+import { routePreviewApiRequest } from '../utils/previewApiRequest';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1',
+  baseURL: isPreview ? '/' : (import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1'),
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 10000,
+  timeout: isPreview ? 16000 : 10000,
 });
 
 // Request interceptor to attach JWT token if present
@@ -15,7 +17,7 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    return config;
+    return isPreview ? routePreviewApiRequest(config) : config;
   },
   (error) => Promise.reject(error)
 );

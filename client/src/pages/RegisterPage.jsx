@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { isPreview } from '../utils/previewMode';
 import {
   ShoppingBag,
   AlertCircle,
@@ -60,8 +61,8 @@ export default function RegisterPage() {
       <div className="bg-white rounded-lg border border-slate-300 p-6 sm:p-7 space-y-4 shadow-sm">
         <h1 className="text-xl font-bold text-slate-900">Create Account</h1>
 
-        {import.meta.env.VITE_VERCEL_ENV === 'preview' && (
-          <p className="text-sm text-slate-600">Creating an account here also creates it on the live ShopSphere store.</p>
+        {isPreview && (
+          <p className="text-sm text-slate-600">Create a test account for this isolated preview. Your live ShopSphere account is unaffected.</p>
         )}
 
         {error && (

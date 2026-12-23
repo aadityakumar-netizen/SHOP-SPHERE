@@ -1,9 +1,11 @@
 import { mergeKit } from '../utils/kit';
+import { useOptionalRecommendations } from './RecommendationContext';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const CartContext = createContext(null);
 
 export const CartProvider = ({ children }) => {
+  const recommendations = useOptionalRecommendations();
   // A checkout attempt belongs to the cart, not to a single button click.
   // Persist both together so reloads and a lost HTTP response reuse the key.
   const [cart, setCart] = useState(() => {
@@ -99,6 +101,10 @@ export const CartProvider = ({ children }) => {
       }
     });
 
+    if (recommendations?.trackEvent && product._id) {
+      recommendations.trackEvent({ eventType: 'add_to_cart', productId: product._id });
+    }
+
     return { success, message };
   };
 
@@ -129,6 +135,9 @@ export const CartProvider = ({ children }) => {
     setCartItems((prevItems) =>
       prevItems.filter((item) => item.product._id !== productId)
     );
+    if (recommendations?.trackEvent && productId) {
+      recommendations.trackEvent({ eventType: 'remove_from_cart', productId });
+    }
   };
 
   /**
