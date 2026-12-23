@@ -92,6 +92,7 @@ const orderSchema = new mongoose.Schema(
       required: [true, 'User reference is required'],
       index: true,
     },
+    checkoutKey: { type: String, select: false, immutable: true },
     orderItems: {
       type: [orderItemSchema],
       validate: {
@@ -257,6 +258,12 @@ const orderSchema = new mongoose.Schema(
     toJSON: { virtuals: true },
     toObject: { virtuals: true },
   }
+);
+
+// Existing orders have no key and remain readable without a backfill.
+orderSchema.index(
+  { user: 1, checkoutKey: 1 },
+  { unique: true, partialFilterExpression: { checkoutKey: { $type: 'string' } } }
 );
 
 orderSchema.virtual('totalAmountRupees').get(function () {

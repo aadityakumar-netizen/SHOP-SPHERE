@@ -147,7 +147,7 @@ async function runComprehensiveTests() {
   console.log('\n[5. Order Creation & Atomic Stock Decrement]');
   const orderRes = await fetch(`${BASE_URL}/orders`, {
     method: 'POST',
-    headers: custHeaders,
+    headers: { ...custHeaders, 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify({
       items: [{ productId: sampleProduct._id, quantity: 2 }],
       shippingAddress: {
@@ -178,7 +178,7 @@ async function runComprehensiveTests() {
   // Overselling protection
   const oversellRes = await fetch(`${BASE_URL}/orders`, {
     method: 'POST',
-    headers: custHeaders,
+    headers: { ...custHeaders, 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify({
       items: [{ productId: sampleProduct._id, quantity: 999999 }],
       shippingAddress: {
@@ -191,7 +191,7 @@ async function runComprehensiveTests() {
       },
     }),
   });
-  assert(oversellRes.status === 400, 'Inventory Guard: Overselling request rejected with HTTP 400 Bad Request');
+  assert(oversellRes.status === 409, 'Inventory Guard: Overselling request rejected with HTTP 409 Conflict');
 
   // Customer order isolation: User 2 cannot access User 1's order
   const otherUserRes = await fetch(`${BASE_URL}/orders/${orderId}`, {
@@ -268,9 +268,11 @@ async function runComprehensiveTests() {
     payload: {
       payment: {
         entity: {
-          id: 'pay_wh_test_' + Date.now(),
+          id: validPaymentId,
           order_id: razorpayOrderId,
           status: 'captured',
+          currency: 'INR',
+          amount: orderData.order.totalAmountPaise,
         },
       },
     },

@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import Order from '../models/Order.js';
-import WebhookEvent from '../models/WebhookEvent.js';
+import { settlePayment, matchesCapture, recordWebhook } from '../services/paymentSettlement.service.js';
 import { requestOrderConfirmationEmail } from '../services/orderConfirmation.service.js';
 import env from '../config/env.js';
 import {
@@ -13,6 +13,14 @@ import {
   getSafeRazorpayErrorDetails,
   initializeRazorpayOrder,
 } from '../services/razorpayOrderInitialization.service.js';
+
+async function confirmAfterPayment(orderId, source) {
+  try {
+    await requestOrderConfirmationEmail({ orderId: String(orderId), source });
+  } catch {
+    console.error('[ORDER EMAIL] Confirmation failed for order', orderId);
+  }
+}
 
 const sendRazorpayInitializationResponse = ({
   res,
@@ -70,6 +78,10 @@ export const createRazorpayOrder = async (req, res, next) => {
         success: false,
         message: 'Access denied. You do not own this order.',
       });
+    }
+
+    if (order.paymentMethod !== 'razorpay') {
+      return res.status(400).json({ success: false, message: 'This order does not use Razorpay.' });
     }
 
     if (order.paymentStatus === 'paid') {
@@ -154,8 +166,14 @@ export const createRazorpayOrder = async (req, res, next) => {
     // The configured-gateway path persists the ID atomically with its lock.
     // Keep the local placeholder path unchanged for development simulation.
     if (!isConfigured) {
-      order.razorpayOrderId = razorpayOrderId;
-      await order.save();
+      paymentOrder = await Order.findOneAndUpdate({
+        _id: order._id, paymentMethod: 'razorpay',
+        orderStatus: { $ne: 'cancelled' }, paymentStatus: { $ne: 'paid' },
+        razorpayOrderId: { $in: [null, '', razorpayOrderId] },
+      }, { $set: { razorpayOrderId } }, { new: true });
+      if (!paymentOrder) {
+        return res.status(409).json({ success: false, message: 'Order changed. Refresh before paying.' });
+      }
     }
 
     return sendRazorpayInitializationResponse({
@@ -180,7 +198,8 @@ export const verifyPayment = async (req, res, next) => {
     const { orderId, razorpayOrderId, razorpayPaymentId, razorpaySignature } =
       req.body;
 
-    if (!orderId || !razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+    if (![orderId, razorpayOrderId, razorpayPaymentId, razorpaySignature]
+      .every(value => typeof value === 'string' && value.trim())) {
       return res.status(400).json({
         success: false,
         verificationStatus: 'failed',
@@ -217,37 +236,11 @@ export const verifyPayment = async (req, res, next) => {
       });
     }
 
-    // If a webhook settled this order first, this is also a safe opportunity to
-    // retry a previously failed confirmation. The service itself is idempotent.
-    if (order.paymentStatus === 'paid') {
-      try {
-        await requestOrderConfirmationEmail({
-          orderId: order._id.toString(),
-          source: 'razorpay_browser_verification_retry',
-        });
-      } catch {
-        console.error(
-          `[ORDER EMAIL] Razorpay retry workflow failed safely for order ${order._id}.`
-        );
-      }
-
-      return res.status(200).json({
-        success: true,
-        verificationStatus: 'already_paid',
-        message: 'Order is already marked as paid (idempotent request).',
-        order,
-      });
-    }
-
-    // 1. Order ID Matching Check (Must match the recorded Razorpay order ID)
-    if (order.razorpayOrderId && order.razorpayOrderId !== razorpayOrderId) {
-      console.warn(
-        `[SECURITY WARNING] Order ID mismatch. Expected: ${order.razorpayOrderId}, Received: ${razorpayOrderId}`
-      );
+    if (order.paymentMethod !== 'razorpay' || order.razorpayOrderId !== razorpayOrderId) {
       return res.status(400).json({
         success: false,
         verificationStatus: 'order_mismatch',
-        message: 'Order ID mismatch between local record and Razorpay response.',
+        message: 'Payment does not match the saved Razorpay order.',
       });
     }
 
@@ -270,61 +263,43 @@ export const verifyPayment = async (req, res, next) => {
       });
     }
 
-    // 3. Amount and Currency Verification (If live SDK configured)
-    if (isRazorpayConfigured()) {
+    if (order.orderStatus === 'cancelled') {
+      return res.status(409).json({
+        success: false, message: 'This order was cancelled. Contact support if you were charged.',
+      });
+    }
+
+    if (order.paymentStatus !== 'paid' && isRazorpayConfigured()) {
+      let payment;
       try {
-        const razorpay = getRazorpayInstance();
-        const paymentDetails = await razorpay.payments.fetch(razorpayPaymentId);
-
-        if (paymentDetails.amount !== order.totalAmountPaise) {
-          console.warn(
-            `[SECURITY ALERT] Amount mismatch for order ${orderId}: Expected ${order.totalAmountPaise} paise, Gateway reported ${paymentDetails.amount} paise.`
-          );
-          return res.status(400).json({
-            success: false,
-            verificationStatus: 'amount_mismatch',
-            message: `Amount mismatch: Gateway reported ₹${(paymentDetails.amount / 100).toFixed(2)}, expected ₹${(order.totalAmountPaise / 100).toFixed(2)}.`,
-          });
-        }
-
-        if (paymentDetails.currency !== 'INR') {
-          return res.status(400).json({
-            success: false,
-            verificationStatus: 'currency_mismatch',
-            message: `Currency mismatch: Expected INR, received ${paymentDetails.currency}.`,
-          });
-        }
-      } catch (fetchErr) {
-        console.warn(`[RAZORPAY API WARN] Could not fetch payment record from Razorpay API: ${fetchErr.message}`);
+        payment = await getRazorpayInstance().payments.fetch(razorpayPaymentId);
+      } catch {
+        return res.status(503).json({
+          success: false, verificationStatus: 'unavailable',
+          message: 'Payment confirmation is temporarily unavailable. Check Your Orders before retrying.',
+        });
+      }
+      if (payment?.id !== razorpayPaymentId || !matchesCapture(payment, order)) {
+        return res.status(409).json({
+          success: false, verificationStatus: 'unconfirmed',
+          message: 'Payment capture could not be confirmed. Check Your Orders before retrying.',
+        });
       }
     }
 
-    // 4. Update order status to paid (Atomic and explicit)
-    order.paymentStatus = 'paid';
-    order.orderStatus = 'processing'; // Valid next state after payment confirmation
-    order.razorpayPaymentId = razorpayPaymentId;
-    order.razorpaySignature = razorpaySignature;
-    order.paidAt = new Date();
-    await order.save();
-
-    console.log(`[PAYMENT VERIFIED SUCCESS] Order #${order._id} verified and marked as PAID (Payment ID: ${razorpayPaymentId})`);
-    // Email acceptance is tracked separately and cannot interrupt checkout.
-    try {
-      await requestOrderConfirmationEmail({
-        orderId: order._id.toString(),
-        source: 'razorpay_browser_verification',
+    const result = await settlePayment(order, razorpayPaymentId, razorpaySignature);
+    if (result.state === 'conflict') {
+      return res.status(409).json({
+        success: false, verificationStatus: 'conflict',
+        message: 'Payment conflicts with this order. Check Your Orders and contact support.',
       });
-    } catch {
-      console.error(
-        `[ORDER EMAIL] Razorpay confirmation workflow failed safely for order ${order._id}.`
-      );
     }
-
-    res.status(200).json({
+    await confirmAfterPayment(order._id, 'razorpay_browser_verification');
+    return res.status(200).json({
       success: true,
-      verificationStatus: 'verified',
-      message: 'Payment verified successfully. Order is now paid.',
-      order,
+      verificationStatus: result.state,
+      message: result.state === 'already_paid' ? 'Order is already marked as paid (idempotent request).' : 'Payment verified successfully.',
+      order: result.order,
     });
   } catch (error) {
     next(error);
@@ -436,11 +411,6 @@ export const logPaymentFailure = async (req, res, next) => {
 export const handleWebhook = async (req, res, next) => {
   try {
     const signature = req.headers['x-razorpay-signature'];
-    const eventId =
-      req.headers['x-razorpay-event-id'] ||
-      req.body?.id ||
-      `evt_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
-
     if (!signature) {
       return res.status(400).json({
         success: false,
@@ -463,72 +433,14 @@ export const handleWebhook = async (req, res, next) => {
       });
     }
 
-    // Deduplication check: Has this event already been processed?
-    const existingEvent = await WebhookEvent.findOne({ eventId });
-    if (existingEvent) {
-      return res.status(200).json({
-        success: true,
-        message: 'Event already processed (idempotent duplicate ignored).',
-      });
-    }
-
-    const event = req.body;
-    const eventType = event.event || 'unknown';
-    let targetOrder = null;
-    let processingNotes = 'Processed successfully';
-
-    // Handle payment.captured or order.paid
-    if (eventType === 'payment.captured' || eventType === 'order.paid') {
-      const paymentEntity = event.payload?.payment?.entity;
-      const orderEntity = event.payload?.order?.entity;
-
-      const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id;
-      const razorpayPaymentId = paymentEntity?.id;
-
-      if (razorpayOrderId) {
-        targetOrder = await Order.findOne({ razorpayOrderId });
-
-        if (targetOrder && targetOrder.paymentStatus !== 'paid') {
-          targetOrder.paymentStatus = 'paid';
-          targetOrder.orderStatus = 'processing';
-          targetOrder.razorpayPaymentId = razorpayPaymentId || targetOrder.razorpayPaymentId;
-          targetOrder.paidAt = new Date();
-          await targetOrder.save();
-          console.log(`[WEBHOOK SUCCESS] Order #${targetOrder._id} marked as PAID via webhook event: ${eventType}`);
-        }
-
-        // A signed payment capture can arrive before the browser verification.
-        // The shared service atomically prevents a later verification from
-        // sending a duplicate confirmation.
-        if (targetOrder) {
-          try {
-            await requestOrderConfirmationEmail({
-              orderId: targetOrder._id.toString(),
-              source: 'razorpay_webhook_capture',
-            });
-          } catch {
-            console.error(
-              `[ORDER EMAIL] Webhook confirmation workflow failed safely for order ${targetOrder._id}.`
-            );
-          }
-        }
-      }
-    }
-
-    // Save record to WebhookEvent collection for audit trail and deduplication
-    await WebhookEvent.create({
-      eventId,
-      eventType,
-      entityId: event.payload?.payment?.entity?.id || event.payload?.order?.entity?.id || 'unknown',
-      order: targetOrder?._id || null,
-      processed: true,
-      notes: processingNotes,
-    });
-
-    res.status(200).json({
+    const result = await recordWebhook(req);
+    if (result.orderId) await confirmAfterPayment(result.orderId, 'razorpay_webhook_capture');
+    return res.status(200).json({
       success: true,
       received: true,
-      message: 'Webhook processed successfully.',
+      message: result.duplicate
+        ? 'Event already processed (idempotent duplicate ignored).'
+        : 'Webhook processed successfully.',
     });
   } catch (error) {
     next(error);
@@ -601,9 +513,16 @@ export const completeDemoPayment = async (req, res, next) => {
       });
     }
 
-    if (order.demoPaymentStatus !== 'completed') {
-      order.demoPaymentStatus = 'completed';
-      await order.save();
+    const completed = await Order.findOneAndUpdate(
+      {
+        _id: order._id, paymentMethod: 'demo', demoPaymentMethod,
+        orderStatus: { $ne: 'cancelled' }, paymentStatus: { $ne: 'paid' },
+      },
+      { $set: { demoPaymentStatus: 'completed' } },
+      { new: true }
+    );
+    if (!completed) {
+      return res.status(409).json({ success: false, message: 'Order changed. Please refresh.' });
     }
 
     return res.status(200).json({
@@ -611,7 +530,7 @@ export const completeDemoPayment = async (req, res, next) => {
       demo: true,
       message:
         'Demo simulation completed. No money was charged, and the order is not marked as paid.',
-      order,
+      order: completed,
     });
   } catch (error) {
     next(error);

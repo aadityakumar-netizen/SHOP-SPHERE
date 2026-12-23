@@ -199,7 +199,7 @@ export default function OrderHistoryPage() {
 
                   {/* Right Actions */}
                   <div className="flex items-center justify-between md:justify-end gap-3 pt-3 md:pt-0 border-t md:border-0 border-slate-100 shrink-0">
-                    {!isPaid && order.orderStatus !== 'cancelled' && (
+                    {!isPaid && order.orderStatus !== 'cancelled' && order.paymentMethod === 'razorpay' && (
                       <Link
                         to={`/orders/${order._id}`}
                         className="px-4 py-2 text-xs font-bold rounded-full bg-amber-400 hover:bg-amber-500 text-slate-950 transition-colors flex items-center gap-1 shadow-sm border border-amber-500/80"

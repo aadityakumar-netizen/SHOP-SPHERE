@@ -9,6 +9,7 @@
     "dev": "nodemon src/server.js",
     "seed": "node scripts/seed.js",
     "test": "node tests/fullSuite.test.js",
+    "test:checkout": "node --test tests/checkoutConcurrency.test.js",
     "test:payment": "node tests/payment.test.js",
     "test:price": "node tests/oneRupeePricing.test.js",
     "test:security": "node tests/securityRemediation.test.js",
@@ -39,6 +40,7 @@
     "resend": "^6.34.1"
   },
   "devDependencies": {
+    "mongodb-memory-server-core": "10.4.3",
     "nodemon": "^3.1.9"
   }
 }

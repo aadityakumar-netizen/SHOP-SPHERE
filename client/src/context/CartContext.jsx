@@ -3,24 +3,38 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 const CartContext = createContext(null);
 
 export const CartProvider = ({ children }) => {
-  const [cartItems, setCartItems] = useState(() => {
+  // A checkout attempt belongs to the cart, not to a single button click.
+  // Persist both together so reloads and a lost HTTP response reuse the key.
+  const [cart, setCart] = useState(() => {
     try {
-      const saved = localStorage.getItem('shopsphere_cart');
-      return saved ? JSON.parse(saved) : [];
+      const saved = JSON.parse(localStorage.getItem('shopsphere_cart') || '[]');
+      if (Array.isArray(saved)) {
+        return { items: saved, checkoutKey: saved.length ? crypto.randomUUID() : null };
+      }
+      if (Array.isArray(saved?.items) && (!saved.items.length || saved.checkoutKey)) return saved;
     } catch (e) {
-      console.warn('Failed to parse cart from localStorage:', e);
-      return [];
+      console.warn('Failed to read saved cart:', e);
     }
+    return { items: [], checkoutKey: null };
   });
+  const { items: cartItems, checkoutKey } = cart;
+
+  const setCartItems = (update) => {
+    const nextKey = crypto.randomUUID();
+    setCart(previous => {
+      const items = typeof update === 'function' ? update(previous.items) : update;
+      return { items, checkoutKey: items.length ? previous.checkoutKey || nextKey : null };
+    });
+  };
 
   // Sync cart to localStorage whenever it changes
   useEffect(() => {
     try {
-      localStorage.setItem('shopsphere_cart', JSON.stringify(cartItems));
+      localStorage.setItem('shopsphere_cart', JSON.stringify(cart));
     } catch (e) {
       console.error('Failed to save cart to localStorage:', e);
     }
-  }, [cartItems]);
+  }, [cart]);
 
   /**
    * Add a product to the cart
@@ -47,7 +61,7 @@ export const CartProvider = ({ children }) => {
         if (targetQty > product.stock) {
           message = `Cannot add more. Maximum available stock is ${product.stock}.`;
           const updated = [...prevItems];
-          updated[existingIndex].quantity = product.stock;
+          updated[existingIndex] = { ...updated[existingIndex], quantity: product.stock };
           return updated;
         }
 
@@ -131,6 +145,7 @@ export const CartProvider = ({ children }) => {
 
   const value = {
     cartItems,
+    checkoutKey,
     totalItemsCount,
     subtotalPaise,
     shippingPaise,

@@ -59,13 +59,9 @@ git push -u origin main
      ```
    - Replace `<password>` with your database user password.
 
-6. **Seed MongoDB Atlas with Sample Products & Demo Users**:
-   From your local PowerShell terminal, run:
-   ```powershell
-   $env:MONGODB_URI="mongodb+srv://shopsphere_admin:<password>@shopspherecluster.xxxxxx.mongodb.net/shopsphere?retryWrites=true&w=majority"
-   npm run seed
-   ```
-   *(You will see 15 products and demo Customer/Admin accounts inserted into Atlas)*.
+6. **Use a transaction-capable database.** Checkout, cancellations and payment webhooks require MongoDB Atlas or a replica set. Allow the backend to build the unique partial index on `orders.user` and `orders.checkoutKey`. Existing orders need no backfill. Skip seeding on deployments since the demo seed deletes users and products.
+
+7. **Release both applications together.** The storefront sends `Idempotency-Key` and the backend permits this header through CORS. A stale checkout page without the header must be refreshed. After deployment, verify the storefront build and the API preflight for `POST /api/v1/orders`. Test purchases only against an isolated database.
 
 ---
 

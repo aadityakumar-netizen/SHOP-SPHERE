@@ -1,19 +1,8 @@
-﻿import mongoose from 'mongoose';
+import mongoose from 'mongoose';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import { requestOrderConfirmationEmail } from '../services/orderConfirmation.service.js';
-
-/**
- * Helper to calculate shipping fee in paise
- * By default in test mode with â‚¹1 products, free delivery applies (0 additional charges)
- * so 1 item at â‚¹1 creates a Razorpay order for exactly 100 paise.
- */
-const calculateShippingPaise = (subtotalPaise) => {
-  if (process.env.ENFORCE_SHIPPING_FEE === 'true') {
-    return subtotalPaise >= 99900 ? 0 : 9900;
-  }
-  return 0;
-};
+import { changeStatus, normalizeItems, placeOrder, shippingCost } from '../services/orderLifecycle.service.js';
 
 /**
  * @route   POST /api/v1/orders/validate-cart
@@ -22,35 +11,13 @@ const calculateShippingPaise = (subtotalPaise) => {
  */
 export const validateCart = async (req, res, next) => {
   try {
-    const { items } = req.body;
-
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Cart must contain at least one item.',
-      });
-    }
-
+    const items = normalizeItems(req.body.items);
     let subtotalPaise = 0;
     const validatedItems = [];
     const stockErrors = [];
 
     for (const item of items) {
-      if (!mongoose.Types.ObjectId.isValid(item.productId)) {
-        return res.status(400).json({
-          success: false,
-          message: `Invalid product ID format: ${item.productId}`,
-        });
-      }
-
-      const qty = parseInt(item.quantity, 10);
-      if (isNaN(qty) || qty <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: 'Quantity must be a positive integer.',
-        });
-      }
-
+      const qty = item.quantity;
       const product = await Product.findById(item.productId).lean();
       if (!product || !product.isActive) {
         stockErrors.push({
@@ -88,7 +55,7 @@ export const validateCart = async (req, res, next) => {
       });
     }
 
-    const shippingPaise = calculateShippingPaise(subtotalPaise);
+    const shippingPaise = shippingCost(subtotalPaise);
     const totalAmountPaise = subtotalPaise + shippingPaise;
 
     res.status(200).json({
@@ -111,162 +78,10 @@ export const validateCart = async (req, res, next) => {
  * @access  Private (Customer)
  */
 export const createOrder = async (req, res, next) => {
-  const decrementedItems = []; // Tracking for safe rollback on failure
-
   try {
-    const {
-  items,
-  shippingAddress,
-  paymentMethod = 'razorpay',
-  demoPaymentMethod = null,
-} = req.body;
-if (!['razorpay', 'cod', 'demo'].includes(paymentMethod)) {
-  return res.status(400).json({
-    success: false,
-    message: 'Invalid payment method.',
-  });
-}
-
-    // Validate items
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Order must contain at least one item.',
-      });
-    }
-
-    // Validate shipping address
-    if (
-      !shippingAddress ||
-      !shippingAddress.fullName ||
-      !shippingAddress.phone ||
-      !shippingAddress.street ||
-      !shippingAddress.city ||
-      !shippingAddress.state ||
-      !shippingAddress.postalCode
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide all required shipping address fields.',
-      });
-    }
-
-    // Sanitize shipping address
-    const cleanAddress = {
-      fullName: shippingAddress.fullName.trim(),
-      phone: shippingAddress.phone.trim(),
-      street: shippingAddress.street.trim(),
-      city: shippingAddress.city.trim(),
-      state: shippingAddress.state.trim(),
-      postalCode: shippingAddress.postalCode.trim(),
-      country: 'India',
-    };
-
-    const orderItems = [];
-    let subtotalPaise = 0;
-
-    // 1. First pass: Validate products and prices from MongoDB
-    for (const item of items) {
-      if (!mongoose.Types.ObjectId.isValid(item.productId)) {
-        return res.status(400).json({
-          success: false,
-          message: `Invalid product ID format: ${item.productId}`,
-        });
-      }
-
-      const qty = parseInt(item.quantity, 10);
-      if (isNaN(qty) || qty <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: 'Item quantities must be whole positive integers.',
-        });
-      }
-
-      const product = await Product.findById(item.productId);
-      if (!product || !product.isActive) {
-        return res.status(400).json({
-          success: false,
-          message: `Product is unavailable or no longer exists: ${item.productId}`,
-        });
-      }
-
-      if (product.stock < qty) {
-        return res.status(400).json({
-          success: false,
-          message: `Insufficient stock for "${product.name}". Available: ${product.stock}, requested: ${qty}.`,
-        });
-      }
-
-      const lineTotalPaise = product.pricePaise * qty;
-      subtotalPaise += lineTotalPaise;
-
-      orderItems.push({
-        product: product._id,
-        name: product.name,
-        imageUrl: product.imageUrl,
-        quantity: qty,
-        pricePaise: product.pricePaise, // Authoritative price snapshot from DB
-        lineTotalPaise,
-      });
-    }
-
-    // 2. Second pass: Atomic Stock Reservation
-    // Decrement stock atomically. If stock changed concurrently, rollback previous decrements.
-    for (const item of orderItems) {
-      const updatedProduct = await Product.findOneAndUpdate(
-        {
-          _id: item.product,
-          stock: { $gte: item.quantity },
-          isActive: true,
-        },
-        { $inc: { stock: -item.quantity } },
-        { new: true }
-      );
-
-      if (!updatedProduct) {
-        // Concurrency conflict: Rollback previously reserved items
-        for (const rolledBackItem of decrementedItems) {
-          await Product.findByIdAndUpdate(rolledBackItem.productId, {
-            $inc: { stock: rolledBackItem.quantity },
-          });
-        }
-
-        return res.status(409).json({
-          success: false,
-          message: `Stock conflict: "${item.name}" was just reserved by another customer. Please refresh your cart.`,
-        });
-      }
-
-      // Record for rollback tracking
-      decrementedItems.push({
-        productId: item.product,
-        quantity: item.quantity,
-      });
-    }
-
-    // 3. Final calculations
-    const shippingPaise = calculateShippingPaise(subtotalPaise);
-    const totalAmountPaise = subtotalPaise + shippingPaise;
-
-    // 4. Create Order document in MongoDB
-    const order = await Order.create({
-  user: req.user._id,
-  orderItems,
-  shippingAddress: cleanAddress,
-  subtotalPaise,
-  shippingPaise,
-  totalAmountPaise,
-  currency: 'INR',
-  paymentMethod,
-  demoPaymentMethod: paymentMethod === 'demo' ? demoPaymentMethod : null,
-  demoPaymentStatus: 'not_started',
-  orderStatus: 'placed',
-  paymentStatus: 'pending',
-});
-
-    // COD is eligible immediately. The shared service records failures without
-    // changing the successfully created order or its stock reservation.
-    if (paymentMethod === 'cod') {
+    const { order, created } = await placeOrder(req.user._id, req.get('Idempotency-Key'), req.body);
+    // Never contact the email provider inside a transaction retry.
+    if (created && order.paymentMethod === 'cod') {
       try {
         await requestOrderConfirmationEmail({
           orderId: order._id.toString(),
@@ -280,20 +95,13 @@ if (!['razorpay', 'cod', 'demo'].includes(paymentMethod)) {
       }
     }
 
-    res.status(201).json({
+    res.status(created ? 201 : 200).json({
       success: true,
-      message: 'Order created successfully and stock reserved.',
+      replayed: !created,
+      message: created ? 'Order created and stock reserved.' : 'Returning your existing order.',
       order,
     });
   } catch (error) {
-    // If order creation errors out after stock was reserved, restore stock safely
-    if (decrementedItems.length > 0) {
-      for (const item of decrementedItems) {
-        await Product.findByIdAndUpdate(item.productId, {
-          $inc: { stock: item.quantity },
-        }).catch((err) => console.error('Failed to restore stock:', err));
-      }
-    }
     next(error);
   }
 };
@@ -429,51 +237,9 @@ export const cancelOrder = async (req, res, next) => {
       });
     }
 
-    const order = await Order.findById(id);
-    if (!order) {
-      return res.status(404).json({ success: false, message: 'Order not found.' });
-    }
-
-    // Check ownership
-    const isOwner = order.user.toString() === req.user._id.toString();
-    const isAdmin = req.user.role === 'admin';
-
-    if (!isOwner && !isAdmin) {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied. You cannot cancel this order.',
-      });
-    }
-
-    if (order.paymentStatus === 'paid') {
-      return res.status(400).json({
-        success: false,
-        message: 'Paid orders cannot be cancelled directly. Please contact support.',
-      });
-    }
-
-    if (order.orderStatus === 'cancelled') {
-      return res.status(400).json({
-        success: false,
-        message: 'This order is already cancelled.',
-      });
-    }
-
-    // Restore stock atomically
-    for (const item of order.orderItems) {
-      await Product.findByIdAndUpdate(item.product, {
-        $inc: { stock: item.quantity },
-      });
-    }
-
-    order.orderStatus = 'cancelled';
-    await order.save();
-
-    res.status(200).json({
-      success: true,
-      message: 'Order cancelled and stock restored successfully.',
-      order,
-    });
+    const ownerId = req.user.role === 'admin' ? null : req.user._id;
+    const order = await changeStatus(id, 'cancelled', ownerId);
+    res.status(200).json({ success: true, message: 'Order cancelled.', order });
   } catch (error) {
     next(error);
   }
