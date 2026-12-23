@@ -1,6 +1,7 @@
 ﻿
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { Countdown } from '../components/FlashSale';
 import orderService from '../services/orderService';
 import paymentService from '../services/paymentService';
 import { formatCurrency, formatDate } from '../utils/formatters';
@@ -44,6 +45,9 @@ export default function OrderConfirmationPage() {
       const data = await orderService.getOrderById(id);
 
       if (data.order) {
+        if (data.order.reservationExpiresAt) {
+          data.order.deadline = Date.now() + Date.parse(data.order.reservationExpiresAt) - Date.parse(data.serverTime);
+        }
         setOrder(data.order);
         setError(null);
       } else {
@@ -322,6 +326,11 @@ export default function OrderConfirmationPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
+      {order.deadline && !cancelled && !isPaid && !isDemoCompleted && (
+        <p className="bg-amber-100 text-amber-950 p-4 text-sm rounded-xl">
+          Complete payment within <Countdown deadline={order.deadline} onEnd={loadOrder} /> to keep your flash sale reservation.
+        </p>
+      )}
       {/* Order status */}
       <div className="bg-white rounded-lg border border-slate-200 p-6 shadow-sm space-y-3">
         <div className="flex items-start gap-4">

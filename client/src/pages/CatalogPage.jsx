@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import productService from '../services/productService';
+import { useFlashRefresh } from '../components/FlashSale';
 import ProductCard from '../components/ProductCard';
 import ProductCardSkeleton from '../components/ProductCardSkeleton';
 import ProductFilters from '../components/ProductFilters';
@@ -50,8 +51,10 @@ export default function CatalogPage() {
   }, []);
 
   // Fetch products whenever filters or page changes
-  const fetchProducts = useCallback(async () => {
-    setLoading(true);
+  const version = React.useRef(0);
+  const fetchProducts = useCallback(async (silent = false) => {
+    const current = ++version.current;
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const data = await productService.getProducts({
@@ -63,15 +66,19 @@ export default function CatalogPage() {
         limit: 12,
       });
 
+      if (current !== version.current) return;
       setProducts(data.products || []);
       setTotalPages(data.totalPages || 1);
       setTotalProducts(data.totalProducts || 0);
     } catch (err) {
+      if (current !== version.current || silent) return;
       setError(err.message || 'Failed to load products from server');
     } finally {
-      setLoading(false);
+      if (current === version.current) setLoading(false);
     }
   }, [search, category, sort, inStockOnly, page]);
+
+  useFlashRefresh(products, () => fetchProducts(true), 60000);
 
   // Debounced search / filter fetch
   useEffect(() => {

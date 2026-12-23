@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { FlashShelf } from '../components/FlashSale';
 import ProductCard from '../components/ProductCard';
 import ProductCardSkeleton from '../components/ProductCardSkeleton';
 import { budgets, defaultBudget } from '../utils/kit';
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
+  const [saleVersion, setSaleVersion] = useState(0);
   const [budget, setBudget] = useState(defaultBudget);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -35,6 +37,7 @@ export default function HomePage() {
   };
 
   useEffect(() => {
+    let cancelled = false;
     async function loadData() {
       setLoading(true);
       try {
@@ -47,6 +50,7 @@ export default function HomePage() {
           productService.getCategories(),
         ]);
 
+        if (cancelled) return;
         if (prodData.products) {
           setProducts(prodData.products);
         }
@@ -56,14 +60,16 @@ export default function HomePage() {
       } catch (err) {
         console.error('Failed to load homepage data:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     loadData();
-  }, [selectedCategory]);
+    return () => { cancelled = true; };
+  }, [selectedCategory, saleVersion]);
 
   return (
     <div className="space-y-8">
+      <FlashShelf onChange={() => setSaleVersion(n => n + 1)} />
       <section className="relative isolate overflow-hidden rounded-2xl bg-[#ffda36] text-slate-950">
         <div className="absolute inset-y-0 right-0 w-1/2 hidden md:block -z-10">
           <img alt="" className="h-full w-full object-cover" fetchPriority="high"

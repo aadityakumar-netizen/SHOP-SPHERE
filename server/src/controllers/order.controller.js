@@ -2,7 +2,8 @@ import mongoose from 'mongoose';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import { requestOrderConfirmationEmail } from '../services/orderConfirmation.service.js';
-import { changeStatus, normalizeItems, placeOrder, shippingCost } from '../services/orderLifecycle.service.js';
+import { quoteProduct } from '../services/flashSale.service.js';
+import { changeStatus, releaseExpired, normalizeItems, placeOrder, shippingCost } from '../services/orderLifecycle.service.js';
 
 /**
  * @route   POST /api/v1/orders/validate-cart
@@ -12,13 +13,15 @@ import { changeStatus, normalizeItems, placeOrder, shippingCost } from '../servi
 export const validateCart = async (req, res, next) => {
   try {
     const items = normalizeItems(req.body.items);
+    await releaseExpired();
     let subtotalPaise = 0;
     const validatedItems = [];
     const stockErrors = [];
 
     for (const item of items) {
       const qty = item.quantity;
-      const product = await Product.findById(item.productId).lean();
+      const current = await Product.findById(item.productId).lean();
+      const product = current && quoteProduct(current);
       if (!product || !product.isActive) {
         stockErrors.push({
           productId: item.productId,
@@ -162,6 +165,7 @@ export const retryOrderConfirmationEmail = async (req, res, next) => {
  */
 export const getMyOrders = async (req, res, next) => {
   try {
+    await releaseExpired({ user: req.user._id });
     const orders = await Order.find({ user: req.user._id })
       .sort({ createdAt: -1 })
       .lean();
@@ -192,6 +196,7 @@ export const getOrderById = async (req, res, next) => {
       });
     }
 
+    await releaseExpired({ _id: id });
     const order = await Order.findById(id).populate('user', 'name email').lean();
 
     if (!order) {
@@ -213,7 +218,7 @@ export const getOrderById = async (req, res, next) => {
     }
 
     res.status(200).json({
-      success: true,
+      success: true, serverTime: new Date(),
       order,
     });
   } catch (error) {

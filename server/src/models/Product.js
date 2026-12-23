@@ -1,5 +1,14 @@
 import mongoose from 'mongoose';
 
+// One campaign per product. A new campaign gets a new identity, so cancelling
+// an older order can never replenish a different promotion.
+const flashSaleSchema = new mongoose.Schema({
+  pricePaise: { type: Number, required: true, min: 100 },
+  limit: { type: Number, required: true, min: 1 },
+  remaining: { type: Number, required: true, min: 0 },
+  endsAt: { type: Date, required: true },
+});
+
 const productSchema = new mongoose.Schema(
   {
     name: {
@@ -53,6 +62,7 @@ const productSchema = new mongoose.Schema(
         message: '{VALUE} is not an integer. Stock must be a whole number.',
       },
     },
+    flashSale: flashSaleSchema,
     isActive: {
       type: Boolean,
       default: true,
@@ -107,6 +117,7 @@ productSchema.pre('save', function (next) {
 });
 
 // Compound index for search and category filtering
+productSchema.index({ 'flashSale.endsAt': 1 }, { sparse: true });
 productSchema.index({ name: 'text', description: 'text', category: 'text' });
 productSchema.index({ category: 1, isActive: 1, pricePaise: 1 });
 

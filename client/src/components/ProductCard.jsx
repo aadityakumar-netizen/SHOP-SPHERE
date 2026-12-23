@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { SaleLabel } from './FlashSale';
 import { Star, ShoppingCart, Check } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
 import { useCart } from '../context/CartContext';
@@ -70,6 +71,7 @@ export default function ProductCard({ product }) {
           </div>
         )}
 
+        <SaleLabel sale={product.flashSale} />
         {/* Price Display */}
         <div className="flex items-baseline gap-1">
           <span className="text-xl font-bold text-slate-900">
@@ -83,7 +85,7 @@ export default function ProductCard({ product }) {
             <span className="font-semibold text-rose-600">Currently unavailable</span>
           ) : isLowStock ? (
             <span className="font-semibold text-amber-700">
-              Only {product.stock} left in stock
+              Only {product.stock} left {product.flashSale?.remaining ? 'at this price' : 'in stock'}
             </span>
           ) : (
             <span className="font-medium text-emerald-700">In stock</span>

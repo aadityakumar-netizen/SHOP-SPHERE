@@ -98,6 +98,10 @@ export const createRazorpayOrder = async (req, res, next) => {
       });
     }
 
+    if (order.reservationExpiresAt && order.reservationExpiresAt <= new Date()) {
+      return res.status(409).json({ success: false, message: 'This reservation expired. Refresh the order.' });
+    }
+
     // Guard: Prevent accidental switch to Live Mode
     if (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_ID.startsWith('rzp_live_')) {
       console.error('[SECURITY ERROR] Live Mode Key detected! Rejecting payment initiation.');
@@ -516,9 +520,10 @@ export const completeDemoPayment = async (req, res, next) => {
     const completed = await Order.findOneAndUpdate(
       {
         _id: order._id, paymentMethod: 'demo', demoPaymentMethod,
+        $or: [{ reservationExpiresAt: null }, { reservationExpiresAt: { $gt: new Date() } }],
         orderStatus: { $ne: 'cancelled' }, paymentStatus: { $ne: 'paid' },
       },
-      { $set: { demoPaymentStatus: 'completed' } },
+      { $set: { demoPaymentStatus: 'completed' }, $unset: { reservationExpiresAt: 1 } },
       { new: true }
     );
     if (!completed) {

@@ -344,3 +344,149 @@ test('gateway initialization retries reuse one remote order after a lost respons
     getRazorpayInstance();
   }
 });
+
+const salePath = id => '/admin/flash-sales/' + id;
+const launch = (id, units = 1, overrides = {}, token = admin) =>
+  request(salePath(id), { units, pricePaise: 90000, durationMinutes: 30, ...overrides }, token);
+const stop = (id, saleId, token = admin) =>
+  request(salePath(id) + '/' + saleId, {}, token, {}, 'DELETE');
+const get = path => request(path, undefined, null, {}, 'GET');
+const read = async id => (await get('/products/' + id)).product;
+const quoted = (id, price = 90000) => ({ items: [{ ...line(id), expectedPricePaise: price }] });
+
+test('only an admin can launch and stop a valid sale, concurrent launches cannot overlap', async () => {
+  const id = await product(3);
+  assert.equal((await read(id)).flashSale, undefined);
+  assert.equal((await launch(id, 1, {}, null)).status, 401);
+  assert.equal((await launch(id, 1, {}, bob)).status, 403);
+  for (const invalid of [{ pricePaise: 0 }, { units: 1.5 }, { durationMinutes: 0 }, { durationMinutes: 1441 }]) {
+    assert.equal((await launch(id, 1, invalid)).status, 400);
+  }
+  assert.equal((await launch(id, 4)).status, 409);
+  assert.equal((await launch(id, 1, { pricePaise: 149900 })).status, 409);
+  const results = await Promise.all([launch(id, 2), launch(id, 2)]);
+  assert.deepEqual(results.map(r => r.status).sort(), [201, 409]);
+  const sale = (await read(id)).flashSale;
+  assert.equal(sale.remaining, 2);
+  assert.equal((await stop(id, sale._id, alice)).status, 403);
+  assert.equal((await request('/products/' + id, { stock: 4 }, admin, {}, 'PATCH')).status, 409);
+  assert.equal((await request('/products/' + id, {}, admin, {}, 'DELETE')).status, 409);
+  assert.equal((await stop(id, sale._id)).status, 200);
+  assert.equal((await read(id)).pricePaise, 149900);
+  assert.equal(await stock(id), 3);
+});
+
+test('server quotes the discount everywhere and rejects stale, oversized or manipulated carts', async () => {
+  const id = await product(5);
+  await launch(id, 2);
+  const deal = await read(id);
+  assert.equal(deal.pricePaise, 90000);
+  assert.equal(deal.stock, 2);
+  assert.equal((await get('/products?sort=price-asc&limit=1')).products[0]._id, id);
+  assert.equal((await get('/products?flashOnly=true')).products[0]._id, id);
+  const cart = await request('/orders/validate-cart', { items: [line(id, 2)] });
+  assert.equal(cart.subtotalPaise, 180000);
+  assert.equal((await buy(id, randomUUID(), alice, quoted(id, 100))).status, 409);
+  assert.equal((await buy(id, randomUUID(), alice, { items: [line(id), line(id, 2)] })).status, 409);
+  await Product.updateOne({ _id: id }, { 'flashSale.endsAt': new Date(0) });
+  assert.equal((await buy(id, randomUUID(), alice, quoted(id))).status, 409);
+  assert.equal(await stock(id), 5);
+  assert.equal((await read(id)).pricePaise, 149900);
+  assert.equal((await read(id)).flashSale, undefined);
+  assert.equal((await get('/products?flashOnly=true')).totalProducts, 0);
+});
+
+test('100 shoppers compete for 10 discounts, 5 regular units remain untouched', async () => {
+  const { placeOrder } = await import('../src/services/orderLifecycle.service.js');
+  const id = await product(15);
+  await launch(id, 10);
+  const attempts = await Promise.allSettled(Array.from({ length: 100 }, () =>
+    placeOrder(new mongoose.Types.ObjectId(), randomUUID(), { ...quoted(id), shippingAddress: address })));
+  const wins = attempts.filter(r => r.status === 'fulfilled');
+  assert.equal(wins.length, 10);
+  assert.ok(wins.every(r => r.value.order.subtotalPaise === 90000));
+  assert.equal(attempts.filter(r => r.reason?.statusCode === 409).length, 90);
+  assert.equal(await orderCount(id), 10);
+  assert.equal(await stock(id), 5);
+  const after = await read(id);
+  assert.equal(after.flashSale.remaining, 0);
+  assert.equal(after.pricePaise, 149900);
+  assert.equal((await buy(id, randomUUID(), bob, quoted(id, 149900))).status, 201);
+  await stop(id, after.flashSale._id);
+});
+
+test('abandoned mixed carts release once, keep replay history and never refill a replacement sale', async () => {
+  const id = await product(4);
+  const second = await product();
+  const first = (await launch(id, 2)).product.flashSale._id;
+  const key = randomUUID();
+  const changes = { items: [line(id), line(second)] };
+  const { order } = await buy(id, key, alice, changes);
+  assert.ok(Date.parse(order.reservationExpiresAt) > Date.now());
+  assert.equal((await advance(order._id, 'processing')).status, 409);
+  await stop(id, first);
+  await launch(id, 1);
+  assert.equal((await stop(id, first)).status, 409);
+  await Order.updateOne({ _id: order._id }, { reservationExpiresAt: new Date(0) });
+  assert.equal((await request('/payments/create-order', { orderId: order._id }, alice)).status, 409);
+  await Promise.all([read(id), read(id), cancel(order._id)]);
+  assert.equal(await stock(id), 4);
+  assert.equal(await stock(second), 1);
+  assert.equal((await read(id)).flashSale.remaining, 1);
+  assert.equal((await buy(id, key, alice, changes)).order.orderStatus, 'cancelled');
+  assert.equal(await orderCount(id), 1);
+});
+
+test('expiry replenishes a running allocation and excludes COD, completed demo and settled orders', async () => {
+  const id = await product(5);
+  await launch(id, 5);
+  const { order } = await buy(id);
+  const cod = (await buy(id, randomUUID(), alice, { paymentMethod: 'cod' })).order;
+  assert.equal(cod.reservationExpiresAt, undefined);
+  const demo = (await buy(id, randomUUID(), alice, { paymentMethod: 'demo', demoPaymentMethod: 'card' })).order;
+  const completed = await request('/payments/demo/complete', { orderId: demo._id, demoPaymentMethod: 'card' }, alice);
+  assert.equal(completed.status, 200);
+  assert.equal(completed.order.reservationExpiresAt, undefined);
+  const paid = (await buy(id)).order;
+  const gateway = await request('/payments/create-order', { orderId: paid._id }, alice);
+  const payment = { id: 'pay_' + randomUUID(), order_id: gateway.razorpayOrderId,
+    amount: 90000, status: 'captured', currency: 'INR', captured: true };
+  assert.equal((await webhook(payment, randomUUID())).status, 200);
+  assert.equal((await Order.findById(paid._id)).reservationExpiresAt, undefined);
+  await Order.updateOne({ _id: order._id }, { reservationExpiresAt: new Date(0) });
+  await Promise.all([read(id), read(id)]);
+  assert.equal((await read(id)).flashSale.remaining, 2);
+  assert.equal(await stock(id), 2);
+  assert.equal((await Order.findById(order._id)).orderStatus, 'cancelled');
+  assert.equal((await Order.findById(paid._id)).paymentStatus, 'paid');
+});
+
+test('a gateway capture racing expiry cannot create a paid order with released stock', async () => {
+  const id = await product();
+  await launch(id);
+  const { order } = await buy(id);
+  const gateway = await request('/payments/create-order', { orderId: order._id }, alice);
+  const payment = { id: 'pay_' + randomUUID(), order_id: gateway.razorpayOrderId,
+    amount: 90000, status: 'captured', currency: 'INR', captured: true };
+  await Order.updateOne({ _id: order._id }, { reservationExpiresAt: new Date(0) });
+  const event = randomUUID();
+  await Promise.all([read(id), webhook(payment, event)]);
+  const final = await Order.findById(order._id);
+  const available = final.orderStatus === 'cancelled' ? 1 : 0;
+  assert.equal(final.paymentStatus === 'paid', available === 0);
+  assert.equal(await stock(id), available);
+  assert.equal((await read(id)).flashSale.remaining, available);
+  const audit = await WebhookEvent.findOne({ eventId: event });
+  assert.equal(audit.status, available ? 'ignored' : 'processed');
+});
+
+test('an open mixed order protects every product needed for restocking', async () => {
+  const first = await product();
+  const second = await product();
+  await launch(first);
+  const { order } = await buy(first, randomUUID(), alice, { items: [line(first), line(second)] });
+  assert.equal((await request('/products/' + second, {}, admin, {}, 'DELETE')).status, 409);
+  await cancel(order._id);
+  assert.equal(await stock(second), 1);
+  assert.equal((await request('/products/' + second, {}, admin, {}, 'DELETE')).status, 200);
+});

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Order from '../models/Order.js';
+import { quoteProduct } from './flashSale.service.js';
 import Product from '../models/Product.js';
 
 const error = (statusCode, message) => Object.assign(new Error(message), { statusCode });
@@ -76,8 +77,20 @@ export async function placeOrder(user, checkoutKey, body) {
   }
   const request = normalizeCheckout(body);
   const identity = { user, checkoutKey };
+  // The cart price is a precondition, never the source of the charge.
+  const expected = new Map();
+  for (const { productId, expectedPricePaise } of body.items) {
+    if (expectedPricePaise === undefined) continue;
+    const id = productId.toLowerCase();
+    if (!Number.isSafeInteger(expectedPricePaise) || expectedPricePaise < 100 ||
+        (expected.has(id) && expected.get(id) !== expectedPricePaise)) {
+      throw error(400, 'Invalid or conflicting cart prices.');
+    }
+    expected.set(id, expectedPricePaise);
+  }
   // Wait for the partial unique index even on a cold deployment.
   await Order.init();
+  await releaseExpired();
   try {
     return await mongoose.connection.transaction(async session => {
       const existing = await Order.findOne(identity).session(session);
@@ -86,12 +99,25 @@ export async function placeOrder(user, checkoutKey, body) {
       const orderItems = [];
       let subtotalPaise = 0;
       for (const { productId, quantity } of request.items) {
-        const product = await Product.findOneAndUpdate(
-          { _id: productId, isActive: true, stock: { $gte: quantity } },
-          { $inc: { stock: -quantity } },
-          { session, new: true }
-        );
-        if (!product) {
+        const current = await Product.findOne({ _id: productId, isActive: true }).session(session).lean();
+        const product = current && quoteProduct(current);
+        if (product && expected.has(productId) && expected.get(productId) !== product.pricePaise) {
+          throw error(409, 'The price changed. Return to your cart and review the new price.');
+        }
+        if (!product || product.stock < quantity) {
+          throw error(409, 'An item is unavailable or has insufficient stock. Please refresh your cart.');
+        }
+        // Both counters belong to one document. A conflicting launch, stop or
+        // checkout restarts this transaction and recomputes the entire quote.
+        const sale = product.flashSale?.remaining > 0 ? product.flashSale : null;
+        const reserved = await Product.updateOne({
+          _id: productId, isActive: true, stock: { $gte: quantity },
+          ...(sale && {
+            'flashSale._id': sale._id, 'flashSale.remaining': { $gte: quantity },
+            'flashSale.endsAt': { $gt: new Date() },
+          }),
+        }, { $inc: { stock: -quantity, ...(sale && { 'flashSale.remaining': -quantity }) } }, { session });
+        if (!reserved.matchedCount) {
           throw error(409, 'An item is unavailable or has insufficient stock. Please refresh your cart.');
         }
         const lineTotalPaise = product.pricePaise * quantity;
@@ -100,11 +126,14 @@ export async function placeOrder(user, checkoutKey, body) {
         orderItems.push({
           product: product._id, name: product.name, imageUrl: product.imageUrl,
           quantity, pricePaise: product.pricePaise, lineTotalPaise,
+          ...(sale && { flashSaleId: sale._id }),
         });
       }
       const shippingPaise = shippingCost(subtotalPaise);
       const [order] = await Order.create([{
         ...identity, orderItems, subtotalPaise, shippingPaise,
+        ...(request.paymentMethod !== 'cod' && orderItems.some(line => line.flashSaleId) &&
+          { reservationExpiresAt: new Date(Date.now() + 15 * 60000) }),
         totalAmountPaise: subtotalPaise + shippingPaise,
         shippingAddress: request.shippingAddress,
         paymentMethod: request.paymentMethod,
@@ -134,14 +163,20 @@ const nextStates = {
 
 // All cancellation paths, including admin and maintenance, use one transaction.
 // A write conflict restarts the callback with the latest payment and shipment.
-export async function changeStatus(id, status, ownerId) {
+export async function changeStatus(id, status, ownerId, expiryCutoff) {
   return mongoose.connection.transaction(async session => {
     const order = await Order.findById(id).session(session);
     if (!order) throw error(404, 'Order not found.');
     if (ownerId && String(order.user) !== String(ownerId)) {
       throw error(403, 'You cannot change this order.');
     }
+    if (expiryCutoff && (!order.reservationExpiresAt || order.reservationExpiresAt > expiryCutoff ||
+        order.orderStatus !== 'placed' || order.paymentMethod === 'cod' ||
+        order.paymentStatus === 'paid' || order.demoPaymentStatus === 'completed')) return order;
     if (order.orderStatus === status) return order;
+    if (order.reservationExpiresAt && status !== 'cancelled') {
+      throw error(409, 'Wait for the flash sale payment before processing this order.');
+    }
     if (!nextStates[order.orderStatus]?.includes(status)) {
       throw error(400, 'Invalid status transition from ' + order.orderStatus + ' to ' + status + '.');
     }
@@ -149,6 +184,7 @@ export async function changeStatus(id, status, ownerId) {
       throw error(409, 'Paid orders require a refund before cancellation.');
     }
     order.orderStatus = status;
+    if (status === 'cancelled') order.reservationExpiresAt = undefined;
     await order.save({ session });
     if (status === 'cancelled') {
       for (const item of order.orderItems) {
@@ -156,8 +192,26 @@ export async function changeStatus(id, status, ownerId) {
           { _id: item.product }, { $inc: { stock: item.quantity } }, { session }
         );
         if (!result.matchedCount) throw error(409, 'Cannot restore a missing product. Order unchanged.');
+        if (item.flashSaleId) {
+          await Product.updateOne(
+            { _id: item.product, 'flashSale._id': item.flashSaleId },
+            { $inc: { 'flashSale.remaining': item.quantity } }, { session }
+          );
+        }
       }
     }
     return order;
   });
+}
+
+// Serverless hosts may pause idle processes. Reclaim expired holds on demand
+// before availability/checkout reads and recheck each one inside its transaction.
+export async function releaseExpired(filter = {}) {
+  const now = new Date();
+  const expired = await Order.find({
+    ...filter, reservationExpiresAt: { $lte: now }, orderStatus: 'placed',
+    paymentMethod: { $in: ['razorpay', 'demo'] }, paymentStatus: { $ne: 'paid' },
+    demoPaymentStatus: { $ne: 'completed' },
+  }).sort({ reservationExpiresAt: 1 }).limit(10).select('_id').lean();
+  for (const { _id } of expired) await changeStatus(_id, 'cancelled', undefined, now);
 }

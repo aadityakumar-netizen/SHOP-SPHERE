@@ -1,6 +1,6 @@
 ﻿
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import orderService from '../services/orderService';
@@ -86,6 +86,7 @@ export default function CheckoutPage() {
         }),
         items: cartItems.map((item) => ({
           productId: item.product._id,
+          expectedPricePaise: item.product.pricePaise,
           quantity: item.quantity,
         })),
         shippingAddress: {
@@ -199,7 +200,7 @@ export default function CheckoutPage() {
                 className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2"
               >
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                <span>{error}</span>
+                <span>{error} <Link to="/cart" className="underline font-bold">Review cart</Link></span>
               </div>
             )}
 
@@ -451,6 +452,11 @@ export default function CheckoutPage() {
             </div>
           </div>
 
+          {cartItems.some(item => item.product.flashSale?.remaining > 0) && (
+            <p className="text-xs p-3 bg-amber-50 text-amber-950 rounded-lg">
+              Flash sale prices are checked when you order. For online or demo payments, complete payment within 15 minutes to keep your reservation.
+            </p>
+          )}
           <div className="pt-3 border-t border-slate-200 space-y-2">
             <h4 className="text-xs font-bold text-slate-700">
               Reviewing Items

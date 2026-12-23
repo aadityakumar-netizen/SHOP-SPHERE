@@ -1,4 +1,7 @@
 import mongoose from 'mongoose';
+import { quoteProduct, noRunningSale } from '../services/flashSale.service.js';
+import { releaseExpired } from '../services/orderLifecycle.service.js';
+import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 
 /**
@@ -18,7 +21,14 @@ export const getProducts = async (req, res, next) => {
       includeInactive,
     } = req.query;
 
+    await releaseExpired();
+    const now = new Date();
     const query = {};
+    if (req.query.flashOnly === 'true') {
+      query['flashSale.endsAt'] = { $gt: now };
+      query['flashSale.remaining'] = { $gt: 0 };
+      query.stock = { $gt: 0 };
+    }
 
     // Only active products by default unless explicitly permitted
     if (!includeInactive) {
@@ -62,11 +72,23 @@ export const getProducts = async (req, res, next) => {
     const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 12));
     const skip = (pageNum - 1) * limitNum;
 
-    // Execute queries in parallel
-    const [totalProducts, products] = await Promise.all([
-      Product.countDocuments(query),
-      Product.find(query).sort(sortOptions).skip(skip).limit(limitNum).lean(),
-    ]);
+    // Price sorting must use the discount before pagination. Keep the indexed
+    // find path for all other sorts and for the admin inventory editor.
+    const pageQuery = sortOptions.pricePaise && !includeInactive
+      ? Product.aggregate([
+        { $match: query },
+        { $set: { saleSort: { $cond: [
+          { $and: [
+            { $gt: ['$flashSale.endsAt', now] }, { $gt: ['$flashSale.remaining', 0] },
+            { $gt: ['$stock', 0] },
+          ] }, '$flashSale.pricePaise', '$pricePaise',
+        ] } } },
+        { $sort: { saleSort: sortOptions.pricePaise, _id: 1 } },
+        { $skip: skip }, { $limit: limitNum }, { $unset: 'saleSort' },
+      ])
+      : Product.find(query).sort({ ...sortOptions, _id: 1 }).skip(skip).limit(limitNum).lean();
+
+    const [totalProducts, products] = await Promise.all([Product.countDocuments(query), pageQuery]);
 
     const totalPages = Math.ceil(totalProducts / limitNum) || 1;
 
@@ -77,7 +99,8 @@ export const getProducts = async (req, res, next) => {
       totalPages,
       currentPage: pageNum,
       limit: limitNum,
-      products,
+      serverTime: now,
+      products: includeInactive ? products : products.map(p => quoteProduct(p, now)),
     });
   } catch (error) {
     next(error);
@@ -110,6 +133,7 @@ export const getCategories = async (req, res, next) => {
 export const getProductById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    await releaseExpired();
     let product;
 
     if (mongoose.Types.ObjectId.isValid(id)) {
@@ -126,9 +150,10 @@ export const getProductById = async (req, res, next) => {
       });
     }
 
+    const now = new Date();
     res.status(200).json({
-      success: true,
-      product,
+      success: true, serverTime: now,
+      product: quoteProduct(product, now),
     });
   } catch (error) {
     next(error);
@@ -263,12 +288,15 @@ export const updateProduct = async (req, res, next) => {
       });
     }
 
-    const product = await Product.findByIdAndUpdate(id, updateData, {
+    const product = await Product.findOneAndUpdate({ _id: id, ...noRunningSale(new Date()) }, updateData, {
       new: true,
       runValidators: true,
     });
 
     if (!product) {
+      if (await Product.exists({ _id: id })) {
+        return res.status(409).json({ success: false, message: 'End the flash sale before changing this product.' });
+      }
       return res.status(404).json({ success: false, message: 'Product not found' });
     }
 
@@ -295,9 +323,22 @@ export const deleteProduct = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Invalid product ID format' });
     }
 
-    const product = await Product.findByIdAndDelete(id);
+    // Compete with checkout on the product write. If a checkout wins, the
+    // transaction retries and sees the new order before deleting its stock.
+    const product = await mongoose.connection.transaction(async session => {
+      const open = await Order.exists({
+        'orderItems.product': id, orderStatus: { $in: ['placed', 'processing'] },
+      }).session(session);
+      if (open) {
+        throw Object.assign(new Error('Open orders still need this product. Mark it inactive instead.'), { statusCode: 409 });
+      }
+      return Product.findOneAndDelete({ _id: id, ...noRunningSale(new Date()) }).session(session);
+    });
 
     if (!product) {
+      if (await Product.exists({ _id: id })) {
+        return res.status(409).json({ success: false, message: 'End the flash sale before changing this product.' });
+      }
       return res.status(404).json({ success: false, message: 'Product not found' });
     }
 

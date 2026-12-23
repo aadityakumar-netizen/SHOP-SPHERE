@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Zap } from 'lucide-react';
 import adminService from '../services/adminService';
 import productService from '../services/productService';
 import AdminProductModal from '../components/AdminProductModal';
@@ -173,6 +175,10 @@ export default function AdminDashboardPage() {
           </p>
         </div>
 
+        <div className="flex gap-2 flex-wrap">
+        <Link to="/admin/flash-sales" className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-4 py-2 font-bold text-xs">
+          <Zap size={15} /> Flash sales
+        </Link>
         <button
           onClick={() => {
             loadStats();
@@ -184,6 +190,7 @@ export default function AdminDashboardPage() {
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Refresh Data</span>
         </button>
+        </div>
       </div>
 
       {/* Feedback Banner */}

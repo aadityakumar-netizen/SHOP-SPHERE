@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { SaleLabel, useFlashRefresh } from '../components/FlashSale';
 import productService from '../services/productService';
 import { useCart } from '../context/CartContext';
 import { formatCurrency } from '../utils/formatters';
@@ -27,25 +28,32 @@ export default function ProductDetailsPage() {
   const [quantity, setQuantity] = useState(1);
   const [addedToast, setAddedToast] = useState(false);
 
-  useEffect(() => {
-    async function fetchProduct() {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await productService.getProductById(id);
-        if (data.product) {
-          setProduct(data.product);
-        } else {
-          setError('Product not found');
-        }
-      } catch (err) {
-        setError(err.message || 'Failed to load product details');
-      } finally {
-        setLoading(false);
+  const version = React.useRef(0);
+  async function fetchProduct(silent = false) {
+    const current = ++version.current;
+    if (!silent) setLoading(true);
+    setError(null);
+    try {
+      const data = await productService.getProductById(id);
+      if (current !== version.current) return;
+      if (data.product) {
+        setQuantity(q => Math.max(1, Math.min(q, data.product.stock)));
+        setProduct(data.product);
+      } else {
+        setError('Product not found');
       }
+    } catch (err) {
+      if (current !== version.current || silent) return;
+      setError(err.message || 'Failed to load product details');
+    } finally {
+      if (current === version.current) setLoading(false);
     }
+  }
 
+  useFlashRefresh([product], () => fetchProduct(true), 60000);
+  useEffect(() => {
     fetchProduct();
+    return () => { version.current++; };
   }, [id]);
 
   const handleAddToCart = () => {
@@ -174,6 +182,7 @@ export default function ProductDetailsPage() {
             </div>
           )}
 
+          <SaleLabel sale={product.flashSale} />
           {/* Price */}
           <div className="space-y-1">
             <div className="flex items-baseline gap-2">
@@ -231,7 +240,7 @@ export default function ProductDetailsPage() {
               <span className="font-bold text-rose-600">Currently unavailable.</span>
             ) : isLowStock ? (
               <span className="font-bold text-amber-700">
-                Only {product.stock} left in stock - order soon.
+                Only {product.stock} left {product.flashSale?.remaining ? 'at this price' : 'in stock'}.
               </span>
             ) : (
               <span className="font-bold text-emerald-700">In stock.</span>
