@@ -128,7 +128,7 @@ export default function ProductDetailsPage() {
         <p className="text-xs text-slate-500 mb-5">{error || 'This product does not exist or is currently unavailable.'}</p>
         <Link
           to="/products"
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-amber-400 hover:bg-amber-500 text-slate-950 transition-colors shadow-sm"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-brand-700 hover:bg-brand-800 text-white transition-colors shadow-sm"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to Products
         </Link>
@@ -285,7 +285,7 @@ export default function ProductDetailsPage() {
                 id="qty-select"
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
-                className="bg-slate-50 border border-slate-300 text-xs font-semibold rounded-md px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                className="bg-slate-50 border border-slate-300 text-xs font-semibold rounded-md px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-brand-700 cursor-pointer"
               >
                 {Array.from({ length: Math.min(product.stock, 10) }, (_, i) => i + 1).map(
                   (n) => (
@@ -309,7 +309,7 @@ export default function ProductDetailsPage() {
                   ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
                   : addedToast
                   ? 'bg-emerald-600 text-white'
-                  : 'bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500/80 active:scale-[0.99]'
+                  : 'bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 active:scale-[0.99]'
               }`}
             >
               {addedToast ? (
@@ -329,7 +329,7 @@ export default function ProductDetailsPage() {
               type="button"
               onClick={handleBuyNow}
               disabled={isOutOfStock}
-              className="w-full py-2.5 px-4 rounded-full text-xs font-bold bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 shadow-sm active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+              className="w-full py-2.5 px-4 rounded-full text-xs font-bold bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 shadow-sm active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
             >
               <Zap className="w-4 h-4 text-slate-950" />
               <span>Buy Now</span>

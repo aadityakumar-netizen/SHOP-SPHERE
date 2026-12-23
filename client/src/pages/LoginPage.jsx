@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isPreview } from '../utils/previewMode';
+import { BrandLogo, Button } from '../design/primitives';
 import {
-  ShoppingBag,
   Eye,
   EyeOff,
   AlertCircle,
@@ -53,12 +53,7 @@ export default function LoginPage() {
       {/* Brand Header */}
       <div className="text-center">
         <Link to="/" className="inline-flex items-center gap-1.5 group">
-          <div className="w-8 h-8 rounded-lg bg-amber-400 flex items-center justify-center text-slate-950 font-black shadow-sm">
-            <ShoppingBag className="w-4 h-4 text-slate-950" />
-          </div>
-          <span className="text-2xl font-black tracking-tight text-slate-900">
-            ShopSphere<span className="text-amber-500 text-sm">.in</span>
-          </span>
+          <BrandLogo size="lg" />
         </Link>
       </div>
 
@@ -87,7 +82,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="e.g. customer@shopsphere.dev"
-              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
+              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700 focus:border-brand-700"
             />
           </div>
 
@@ -103,7 +98,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="w-full pl-3 pr-9 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
+                className="w-full pl-3 pr-9 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700 focus:border-brand-700"
               />
               <button
                 type="button"
@@ -117,13 +112,13 @@ export default function LoginPage() {
           </div>
 
           {/* Submit Button */}
-          <button
+          <Button
             type="submit"
             disabled={loading}
-            className="w-full py-2 px-4 rounded-md text-xs font-bold bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500/80 shadow-sm transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full"
           >
             {loading ? 'Signing in...' : 'Sign in'}
-          </button>
+          </Button>
         </form>
 
         <p className="text-[11px] text-slate-500 leading-normal pt-1">

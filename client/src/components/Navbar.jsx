@@ -4,9 +4,9 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useOptionalRecommendations } from '../context/RecommendationContext';
 import productService from '../services/productService';
+import { BrandLogo } from '../design/primitives';
 import {
   Layers,
-  ShoppingBag,
   ShoppingCart,
   User,
   LogOut,
@@ -98,31 +98,23 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-[#131921] text-white shadow-md">
+    <header className="sticky top-0 z-50 bg-sphere-navy text-white shadow-md">
       {/* Top Main Navigation Bar */}
       <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6">
         <div className="flex items-center justify-between gap-2 sm:gap-4 h-16">
           {/* Left: Brand Logo */}
           <Link
             to="/"
-            className="flex items-center gap-1.5 p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-white shrink-0 group transition-all"
+            className="flex items-center gap-1.5 p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-brand-300 shrink-0 group transition-all"
             title="ShopSphere Home"
           >
-            <div className="w-8 h-8 rounded-lg bg-amber-400 flex items-center justify-center text-slate-950 font-black shadow-sm">
-              <ShoppingBag className="w-4 h-4 text-slate-950" />
-            </div>
-            <div className="flex flex-col leading-none">
-              <span className="text-xl font-black tracking-tight text-white flex items-center">
-                ShopSphere
-                <span className="text-amber-400 text-xs ml-0.5 font-bold">.in</span>
-              </span>
-            </div>
+            <BrandLogo tone="dark" />
           </Link>
 
           {/* Center: Prominent Search Bar (Desktop & Tablet) */}
           <form
             onSubmit={handleSearchSubmit}
-            className="hidden md:flex flex-1 max-w-3xl items-center h-10 rounded-md overflow-hidden bg-white focus-within:ring-2 focus-within:ring-amber-400"
+            className="hidden md:flex flex-1 max-w-3xl items-center h-10 rounded-md overflow-hidden bg-white focus-within:ring-2 focus-within:ring-brand-400"
           >
             {/* Category Dropdown */}
             <select
@@ -150,7 +142,7 @@ export default function Navbar() {
             {/* Search Button */}
             <button
               type="submit"
-              className="h-full px-5 bg-amber-400 hover:bg-amber-500 text-slate-900 flex items-center justify-center transition-colors"
+              className="h-full px-5 bg-brand-700 hover:bg-brand-800 text-white flex items-center justify-center transition-colors"
               title="Search"
             >
               <Search className="w-5 h-5" />
@@ -159,20 +151,20 @@ export default function Navbar() {
 
           {/* Right Navigation Actions */}
           <div className="flex items-center gap-1 sm:gap-2">
-            {/* Account & Lists */}
+            {/* Account */}
             <div className="relative hidden sm:block" ref={accountRef}>
               {isAuthenticated ? (
                 <button
                   type="button"
                   onClick={() => setAccountMenuOpen(!accountMenuOpen)}
-                  className="p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-white text-left flex items-center gap-1 text-xs"
+                  className="p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-brand-300 text-left flex items-center gap-1 text-xs"
                 >
                   <div className="flex flex-col leading-tight">
                     <span className="text-[11px] text-slate-300">
                       Hello, {user?.name ? user.name.split(' ')[0] : 'User'}
                     </span>
                     <span className="font-bold text-white flex items-center gap-0.5">
-                      Account & Lists
+                      Account
                       <ChevronDown className="w-3 h-3 text-slate-400" />
                     </span>
                   </div>
@@ -180,10 +172,10 @@ export default function Navbar() {
               ) : (
                 <Link
                   to="/login"
-                  className="p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-white text-left flex flex-col leading-tight text-xs"
+                  className="p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-brand-300 text-left flex flex-col leading-tight text-xs"
                 >
-                  <span className="text-[11px] text-slate-300">Hello, sign in</span>
-                  <span className="font-bold text-white">Account & Lists</span>
+                  <span className="text-[11px] text-slate-300">Sign in</span>
+                  <span className="font-bold text-white">Account</span>
                 </Link>
               )}
 
@@ -194,7 +186,7 @@ export default function Navbar() {
                     <p className="font-bold text-slate-900 truncate">{user?.name}</p>
                     <p className="text-[11px] text-slate-500 truncate">{user?.email}</p>
                     {isAdmin && (
-                      <span className="inline-block mt-1 px-1.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-900 rounded">
+                      <span className="inline-block mt-1 px-1.5 py-0.5 text-[10px] font-bold bg-brand-100 text-brand-900 rounded">
                         Administrator
                       </span>
                     )}
@@ -222,9 +214,9 @@ export default function Navbar() {
                     <Link
                       to="/admin"
                       onClick={() => setAccountMenuOpen(false)}
-                      className="w-full px-4 py-2.5 text-slate-900 hover:bg-amber-50 flex items-center gap-2 transition-colors font-semibold border-t border-slate-100"
+                      className="w-full px-4 py-2.5 text-slate-900 hover:bg-brand-50 flex items-center gap-2 transition-colors font-semibold border-t border-slate-100"
                     >
-                      <Shield className="w-4 h-4 text-amber-600" />
+                      <Shield className="w-4 h-4 text-brand-600" />
                       Admin Dashboard
                     </Link>
                   )}
@@ -246,21 +238,21 @@ export default function Navbar() {
             {/* Orders Link */}
             <Link
               to="/orders"
-              className="hidden sm:flex p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-white flex-col leading-tight text-xs shrink-0"
+              className="hidden sm:flex p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-brand-300 flex-col leading-tight text-xs shrink-0"
             >
-              <span className="text-[11px] text-slate-300">Returns</span>
-              <span className="font-bold text-white">& Orders</span>
+              <span className="text-[11px] text-slate-300">Track</span>
+              <span className="font-bold text-white">Orders</span>
             </Link>
 
             {/* Shopping Cart */}
             <Link
               to="/cart"
-              className="p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-white flex items-end gap-1 shrink-0"
+              className="p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-brand-300 flex items-end gap-1 shrink-0"
               title="Shopping Cart"
             >
               <div className="relative">
                 <ShoppingCart className="w-7 h-7 text-white" />
-                <span className="absolute -top-1 left-3.5 bg-amber-400 text-slate-950 font-black text-xs min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center leading-none">
+                <span className="absolute -top-1 left-3.5 bg-brand-300 text-sphere-navy font-black text-xs min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center leading-none">
                   {totalItemsCount}
                 </span>
               </div>
@@ -275,7 +267,7 @@ export default function Navbar() {
               aria-label="Menu"
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-white text-white"
+              className="md:hidden p-1.5 rounded-sm hover:outline hover:outline-1 hover:outline-brand-300 text-white"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -286,7 +278,7 @@ export default function Navbar() {
         <div className="md:hidden pb-2.5">
           <form
             onSubmit={handleSearchSubmit}
-            className="flex items-center h-9 rounded-md overflow-hidden bg-white focus-within:ring-2 focus-within:ring-amber-400"
+            className="flex items-center h-9 rounded-md overflow-hidden bg-white focus-within:ring-2 focus-within:ring-brand-400"
           >
             <input
               type="text"
@@ -297,7 +289,7 @@ export default function Navbar() {
             />
             <button
               type="submit"
-              className="h-full px-3.5 bg-amber-400 hover:bg-amber-500 text-slate-900 flex items-center justify-center"
+              className="h-full px-3.5 bg-brand-700 hover:bg-brand-800 text-white flex items-center justify-center"
               title="Search"
             >
               <Search className="w-4 h-4" />
@@ -307,18 +299,18 @@ export default function Navbar() {
       </div>
 
       {/* Sub-navigation: Category Navigation Bar */}
-      <div className="bg-[#232f3e] text-slate-200 text-xs font-medium border-t border-slate-800">
+      <div className="bg-sphere-raised text-slate-200 text-xs font-medium border-t border-slate-800">
         <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6">
           <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto py-1.5 scrollbar-none">
             <Link
               to="/kit"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-amber-300 hover:text-white font-bold"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-brand-300 hover:text-white font-bold"
             >
               <Layers className="w-4 h-4" /> Kit Builder
             </Link>
             <Link
               to="/products"
-              className="px-2.5 py-1 rounded-sm hover:outline hover:outline-1 hover:outline-white whitespace-nowrap flex items-center gap-1 font-semibold text-white"
+              className="px-2.5 py-1 rounded-sm hover:outline hover:outline-1 hover:outline-brand-300 whitespace-nowrap flex items-center gap-1 font-semibold text-white"
             >
               <Menu className="w-3.5 h-3.5" />
               <span>All Products</span>
@@ -328,7 +320,7 @@ export default function Navbar() {
               <Link
                 key={cat}
                 to={`/products?category=${encodeURIComponent(cat)}`}
-                className="px-2.5 py-1 rounded-sm hover:outline hover:outline-1 hover:outline-white whitespace-nowrap hover:text-white transition-colors"
+                className="px-2.5 py-1 rounded-sm hover:outline hover:outline-1 hover:outline-brand-300 whitespace-nowrap hover:text-white transition-colors"
               >
                 {cat}
               </Link>
@@ -337,7 +329,7 @@ export default function Navbar() {
             {isAdmin && (
               <Link
                 to="/admin"
-                className="ml-auto px-2.5 py-1 rounded-sm text-amber-300 hover:text-amber-200 hover:outline hover:outline-1 hover:outline-white whitespace-nowrap font-bold flex items-center gap-1"
+                className="ml-auto px-2.5 py-1 rounded-sm text-brand-300 hover:text-brand-200 hover:outline hover:outline-1 hover:outline-brand-300 whitespace-nowrap font-bold flex items-center gap-1"
               >
                 <Shield className="w-3.5 h-3.5" />
                 <span>Admin</span>
@@ -349,8 +341,8 @@ export default function Navbar() {
 
       {/* Mobile Drawer Navigation */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-[#232f3e] border-t border-slate-700 px-4 py-3 space-y-2 text-sm">
-          <div className="font-bold text-amber-400 text-xs uppercase tracking-wider pb-1 border-b border-slate-700">
+        <div className="md:hidden bg-sphere-raised border-t border-slate-700 px-4 py-3 space-y-2 text-sm">
+          <div className="font-bold text-brand-400 text-xs uppercase tracking-wider pb-1 border-b border-slate-700">
             Shop By Category
           </div>
           <Link
@@ -370,7 +362,7 @@ export default function Navbar() {
               {cat}
             </Link>
           ))}
-          <div className="pt-2 border-t border-slate-700 font-bold text-amber-400 text-xs uppercase tracking-wider">
+          <div className="pt-2 border-t border-slate-700 font-bold text-brand-400 text-xs uppercase tracking-wider">
             Your Account
           </div>
           {isAuthenticated ? (
@@ -393,7 +385,7 @@ export default function Navbar() {
                 <Link
                   to="/admin"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="block py-1.5 text-amber-300 font-bold"
+                  className="block py-1.5 text-brand-300 font-bold"
                 >
                   Admin Dashboard
                 </Link>

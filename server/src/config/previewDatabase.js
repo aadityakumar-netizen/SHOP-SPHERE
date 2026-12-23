@@ -3,7 +3,7 @@
 export function previewDatabaseName(uri, runtime = process.env) {
   const isolatedPreview = runtime.VERCEL_ENV === 'preview' ||
     (runtime.VERCEL === '1' &&
-      runtime.VERCEL_GIT_COMMIT_REF === 'feat/personalized-recommendations');
+      ['feat/personalized-recommendations', 'feat/ui-ux-redesign'].includes(runtime.VERCEL_GIT_COMMIT_REF));
   if (!isolatedPreview) return undefined;
 
   let parsed;

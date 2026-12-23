@@ -35,7 +35,7 @@ export default function ProductFilters({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search products by keyword..."
-            className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
+            className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-700 focus:border-brand-700"
           />
           {search && (
             <button
@@ -57,7 +57,7 @@ export default function ProductFilters({
               type="checkbox"
               checked={inStockOnly}
               onChange={(e) => setInStockOnly(e.target.checked)}
-              className="w-3.5 h-3.5 text-amber-500 rounded border-slate-300 focus:ring-amber-400"
+              className="w-3.5 h-3.5 text-amber-500 rounded border-slate-300 focus:ring-brand-600"
             />
             <span>In Stock Only</span>
           </label>
@@ -67,7 +67,7 @@ export default function ProductFilters({
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="appearance-none bg-slate-50 border border-slate-300 text-xs font-medium text-slate-800 rounded-md px-3 py-2 pr-8 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 cursor-pointer"
+              className="appearance-none bg-slate-50 border border-slate-300 text-xs font-medium text-slate-800 rounded-md px-3 py-2 pr-8 focus:outline-none focus:ring-1 focus:ring-brand-700 focus:border-brand-700 cursor-pointer"
             >
               <option value="newest">Sort by: Featured</option>
               <option value="price-asc">Price: Low to High</option>

@@ -210,7 +210,7 @@ export default function CatalogPage() {
           <button
             type="button"
             onClick={handleResetFilters}
-            className="px-4 py-2 text-xs font-semibold rounded-md bg-amber-400 hover:bg-amber-500 text-slate-950 transition-colors shadow-sm"
+            className="px-4 py-2 text-xs font-semibold rounded-md bg-brand-700 hover:bg-brand-800 text-white transition-colors shadow-sm"
           >
             Clear All Filters
           </button>

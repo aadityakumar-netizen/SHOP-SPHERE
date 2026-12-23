@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isPreview } from '../utils/previewMode';
+import { BrandLogo, Button } from '../design/primitives';
 import {
-  ShoppingBag,
   AlertCircle,
 } from 'lucide-react';
 
@@ -48,12 +48,7 @@ export default function RegisterPage() {
       {/* Brand Header */}
       <div className="text-center">
         <Link to="/" className="inline-flex items-center gap-1.5 group">
-          <div className="w-8 h-8 rounded-lg bg-amber-400 flex items-center justify-center text-slate-950 font-black shadow-sm">
-            <ShoppingBag className="w-4 h-4 text-slate-950" />
-          </div>
-          <span className="text-2xl font-black tracking-tight text-slate-900">
-            ShopSphere<span className="text-amber-500 text-sm">.in</span>
-          </span>
+          <BrandLogo size="lg" />
         </Link>
       </div>
 
@@ -82,7 +77,7 @@ export default function RegisterPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="First and last name"
-              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
+              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700 focus:border-brand-700"
             />
           </div>
 
@@ -95,7 +90,7 @@ export default function RegisterPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="e.g. name@example.com"
-              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
+              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700 focus:border-brand-700"
             />
           </div>
 
@@ -108,7 +103,7 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="At least 6 characters"
-              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
+              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700 focus:border-brand-700"
             />
             <p className="text-[10px] text-slate-500">
               Passwords must be at least 6 characters.
@@ -123,18 +118,18 @@ export default function RegisterPage() {
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
+              className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700 focus:border-brand-700"
             />
           </div>
 
           {/* Submit Button */}
-          <button
+          <Button
             type="submit"
             disabled={loading}
-            className="w-full py-2 px-4 rounded-md text-xs font-bold bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500/80 shadow-sm transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed mt-2"
+            className="w-full"
           >
             {loading ? 'Creating account...' : 'Create your ShopSphere account'}
-          </button>
+          </Button>
         </form>
 
         <p className="text-[11px] text-slate-500 leading-normal pt-1">
@@ -143,7 +138,7 @@ export default function RegisterPage() {
 
         <div className="pt-3 border-t border-slate-200 text-xs text-slate-700">
           Already have an account?{' '}
-          <Link to="/login" className="text-amber-800 hover:text-amber-900 hover:underline font-semibold">
+          <Link to="/login" className="text-brand-800 hover:text-brand-900 hover:underline font-semibold">
             Sign in
           </Link>
         </div>

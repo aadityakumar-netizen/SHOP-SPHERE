@@ -36,7 +36,7 @@ function KitRow({ product, color, pinned, alternatives, onPin, onSwap, expanded,
           <div className="flex items-center gap-1">
             <button type="button" aria-pressed={pinned} aria-label={(pinned ? 'Unlock ' : 'Lock ') + category}
               onClick={() => onPin(pinned ? null : product)}
-              className={buttonStyle + (pinned ? 'bg-amber-100 text-amber-950' : 'text-slate-600 hover:bg-slate-100')}>
+              className={buttonStyle + (pinned ? 'bg-brand-100 text-brand-900' : 'text-slate-600 hover:bg-slate-100')}>
               <LockKeyhole size={15} /> {pinned ? 'Locked' : 'Lock'}
             </button>
             {alternatives.length > 0 && (
@@ -174,14 +174,14 @@ export default function KitPage() {
   return (
     <div className="max-w-6xl mx-auto py-1 sm:py-4">
       <div className="flex items-center gap-3">
-        <div className="bg-amber-400 rounded-xl p-2.5"><Layers size={24} /></div>
+        <div className="bg-brand-100 text-brand-800 rounded-xl p-2.5"><Layers size={24} /></div>
         <h1 className="text-2xl sm:text-4xl tracking-tight font-bold">Build your tech kit</h1>
       </div>
       <p className="mt-3 text-slate-600">Choose a budget and we’ll find the highest-rated set with one item from each category.</p>
       <div className="mt-6 grid lg:grid-cols-[325px_1fr] gap-5 items-start">
         <fieldset disabled={checking} className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 min-w-0">
           <label htmlFor="kitBudget" className="font-semibold">Kit budget</label>
-          <div className="mt-2 flex items-center border border-slate-300 rounded-xl px-4 py-2.5 focus-within:ring-2 focus-within:ring-amber-400">
+          <div className="mt-2 flex items-center border border-slate-300 rounded-xl px-4 py-2.5 focus-within:ring-2 focus-within:ring-brand-600">
             <span className="text-2xl text-slate-500">₹</span>
             <input id="kitBudget" inputMode="decimal" maxLength={13} value={amount}
               className="ml-2 min-w-0 w-full text-2xl font-bold focus:outline-none"
@@ -206,7 +206,7 @@ export default function KitPage() {
                 <button type="button" key={category} aria-pressed={selected} disabled={!count && !selected}
                   onClick={() => toggleCategory(category)}
                   className={'flex gap-1 sm:gap-3 items-center px-2 sm:px-3 py-3 text-sm font-medium border rounded-xl disabled:text-slate-500 ' +
-                    (selected ? 'bg-amber-50 border-amber-400' : 'border-slate-200 hover:border-slate-400')}>
+                    (selected ? 'bg-brand-50 border-brand-500' : 'border-slate-200 hover:border-slate-400')}>
                   <Icon size={18} className="hidden sm:block" /> <span className="truncate">{category}</span>
                   <span className="ml-auto hidden sm:block text-slate-500 text-xs">{count || 'Unavailable'}</span>
                   {selected ? <Check size={18} className="ml-auto sm:ml-0 shrink-0" /> : <Plus size={18} className="ml-auto sm:ml-0 shrink-0" />}
@@ -215,7 +215,7 @@ export default function KitPage() {
             })}
           </div>
           <p className="mt-4 text-sm text-slate-600">Availability includes the quantities already in your cart.</p>
-          <button className="lg:hidden mt-4 py-3 w-full rounded-lg bg-amber-400 font-bold" type="button"
+          <button className="lg:hidden mt-4 py-3 w-full rounded-lg bg-brand-700 text-white font-bold" type="button"
             onClick={() => summary.current.scrollIntoView({ block: 'start' })}>
             {ready ? 'See kit · ' + money(kit.total) : 'See options'}
           </button>
@@ -226,7 +226,7 @@ export default function KitPage() {
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="text-base font-semibold">{ready ? 'Your kit · ' + kit.items.length + (kit.items.length === 1 ? ' item' : ' items') : 'Your kit'}</h2>
               {pins.size > 0 && <button type="button" onClick={() => { setPins(new Map()); resetMessage(); }}
-                className="text-sm underline underline-offset-4 text-amber-300">Unlock all</button>}
+                className="text-sm underline underline-offset-4 text-brand-300">Unlock all</button>}
             </div>
             {ready ? (
               <>
@@ -248,7 +248,7 @@ export default function KitPage() {
                 {kit.state === 'missing' && <p>No available match for {kit.missing.join(', ')}. Remove that category or unlock your choices.</p>}
                 {kit.state === 'short' && <>
                   <p>You need {money(kit.minimum - budget)} more for this selection. Remove a category or raise your budget.</p>
-                  <button type="button" className="rounded-lg bg-amber-400 text-slate-950 font-semibold px-4 py-2"
+                  <button type="button" className="rounded-lg bg-brand-700 text-white font-semibold px-4 py-2"
                     onClick={() => setLimit(String(kit.minimum / 100))}>Use minimum · {money(kit.minimum)}</button>
                 </>}
               </div>
@@ -272,7 +272,7 @@ export default function KitPage() {
               <div className="border-t border-slate-200 p-4 sm:px-6 sm:py-5 flex items-center justify-between flex-wrap gap-3">
                 <p className="text-sm text-slate-600 flex-1 basis-52">Lock an item to keep it when your budget changes. We’ll recheck prices and stock before adding.</p>
                 <button type="button" disabled={checking} onClick={handleAdd}
-                  className="flex justify-center gap-2 items-center rounded-xl bg-amber-400 hover:bg-amber-500 font-bold px-5 py-3 w-full sm:w-auto disabled:opacity-60">
+                  className="flex justify-center gap-2 items-center rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold px-5 py-3 w-full sm:w-auto disabled:opacity-60">
                   <ShoppingCart size={19} />{checking ? 'Checking stock…' : 'Add kit to cart'}
                 </button>
               </div>

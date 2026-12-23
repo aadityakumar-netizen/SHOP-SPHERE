@@ -80,7 +80,7 @@ export default function CartPage() {
         <div className="pt-2">
           <Link
             to="/products"
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-bold shadow-sm transition-colors"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm transition-colors"
           >
             <span>Continue Shopping</span>
             <ArrowRight className="w-4 h-4" />
@@ -259,7 +259,7 @@ export default function CartPage() {
           <button
             type="button"
             onClick={() => navigate('/checkout')}
-            className="w-full py-2.5 px-4 rounded-full text-xs font-bold bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500/80 shadow-sm transition-all active:scale-[0.99] flex items-center justify-center gap-1.5"
+            className="w-full py-2.5 px-4 rounded-full text-xs font-bold bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 shadow-sm transition-all active:scale-[0.99] flex items-center justify-center gap-1.5"
           >
             <span>Proceed to Buy</span>
             <ArrowRight className="w-3.5 h-3.5" />

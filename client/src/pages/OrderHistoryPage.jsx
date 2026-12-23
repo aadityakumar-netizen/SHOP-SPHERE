@@ -85,7 +85,7 @@ export default function OrderHistoryPage() {
           <div className="pt-2">
             <Link
               to="/products"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-bold shadow-sm transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm transition-colors"
             >
               <ShoppingBag className="w-4 h-4" /> Start Shopping
             </Link>
@@ -202,7 +202,7 @@ export default function OrderHistoryPage() {
                     {!isPaid && order.orderStatus !== 'cancelled' && order.paymentMethod === 'razorpay' && (
                       <Link
                         to={`/orders/${order._id}`}
-                        className="px-4 py-2 text-xs font-bold rounded-full bg-amber-400 hover:bg-amber-500 text-slate-950 transition-colors flex items-center gap-1 shadow-sm border border-amber-500/80"
+                        className="px-4 py-2 text-xs font-bold rounded-full bg-brand-700 hover:bg-brand-800 text-white transition-colors flex items-center gap-1 shadow-sm border border-amber-500/80"
                       >
                         <CreditCard className="w-3.5 h-3.5" />
                         <span>Pay Now</span>

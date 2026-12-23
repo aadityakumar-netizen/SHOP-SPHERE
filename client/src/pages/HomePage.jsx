@@ -121,11 +121,11 @@ export default function HomePage() {
 
   return (
     <div className="space-y-8">
-      <section className="relative isolate overflow-hidden rounded-2xl bg-[#ffda36] text-slate-950">
+      <section className="relative isolate overflow-hidden rounded-2xl bg-brand-100 text-slate-950">
         <div className="absolute inset-y-0 right-0 w-1/2 hidden md:block -z-10">
           <img alt="" className="h-full w-full object-cover" fetchPriority="high"
             src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#ffda36] via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-brand-100 via-transparent to-transparent" />
         </div>
         <div className="p-5 sm:p-8 lg:px-12 lg:py-10 md:w-[56%]">
           <p className="text-sm tracking-widest font-bold uppercase flex items-center gap-2">
@@ -175,7 +175,7 @@ export default function HomePage() {
           <h2 className="text-lg font-bold text-slate-900">Shop by Category</h2>
           <Link
             to="/products"
-            className="text-xs font-semibold text-amber-700 hover:text-amber-800 flex items-center gap-1"
+            className="text-xs font-semibold text-brand-700 hover:text-brand-800 flex items-center gap-1"
           >
             <span>View All</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -194,14 +194,14 @@ export default function HomePage() {
                 onClick={() => setSelectedCategory(isSelected ? 'all' : cat)}
                 className={`p-4 rounded-lg border text-left transition-all flex flex-col justify-between h-28 ${
                   isSelected
-                    ? 'bg-amber-50 border-amber-400 shadow-sm ring-1 ring-amber-400'
+                    ? 'bg-brand-50 border-brand-400 shadow-sm ring-1 ring-brand-400'
                     : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-sm'
                 }`}
               >
                 <div
                   className={`w-9 h-9 rounded-md flex items-center justify-center ${
                     isSelected
-                      ? 'bg-amber-400 text-slate-950'
+                      ? 'bg-brand-700 text-white'
                       : 'bg-slate-100 text-slate-700'
                   }`}
                 >
@@ -325,7 +325,7 @@ export default function HomePage() {
       <section className="bg-white rounded-lg border border-slate-200 p-6 shadow-sm">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-slate-700">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
+            <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0 border border-brand-100">
               <Truck className="w-5 h-5" />
             </div>
             <div>
@@ -335,7 +335,7 @@ export default function HomePage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
+            <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0 border border-brand-100">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
@@ -345,7 +345,7 @@ export default function HomePage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
+            <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0 border border-brand-100">
               <CreditCard className="w-5 h-5" />
             </div>
             <div>
@@ -355,7 +355,7 @@ export default function HomePage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
+            <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0 border border-brand-100">
               <RotateCcw className="w-5 h-5" />
             </div>
             <div>

@@ -295,7 +295,7 @@ export default function OrderConfirmationPage() {
         </p>
         <Link
           to="/products"
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-amber-400 text-slate-950"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-brand-700 text-white"
         >
           <ArrowRight className="w-3.5 h-3.5" />
           Return to Storefront
@@ -587,7 +587,7 @@ export default function OrderConfirmationPage() {
                       type="button"
                       onClick={handleDemoPayment}
                       disabled={paymentStatus === 'processing'}
-                      className="w-full py-2.5 px-4 rounded-full font-bold text-xs bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500/80 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                      className="w-full py-2.5 px-4 rounded-full font-bold text-xs bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
                       {paymentStatus === 'processing' ? (
                         <>
@@ -620,7 +620,7 @@ export default function OrderConfirmationPage() {
                   type="button"
                   onClick={handleRazorpayPayment}
                   disabled={paymentStatus === 'processing'}
-                  className="w-full py-2.5 px-4 rounded-full font-bold text-xs bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500/80 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="w-full py-2.5 px-4 rounded-full font-bold text-xs bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {paymentStatus === 'processing' ? (
                     <>

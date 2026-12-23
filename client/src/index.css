@@ -1,16 +1,37 @@
+@import './design/tokens.css';
+@import './design/components.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--ss-font-body);
   color-scheme: light;
+  font-synthesis: weight;
 }
-
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background-color: #eaeded;
-  color: #0f172a;
+  background-color: rgb(var(--ss-cloud));
+  color: rgb(var(--ss-navy));
+}
+h1, h2, h3, h4 { font-family: var(--ss-font-display); }
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid rgb(var(--ss-brand-700));
+  outline-offset: 3px;
+}
+header.bg-sphere-navy :is(a,button):focus-visible, footer :focus-visible {
+  outline-color: rgb(var(--ss-brand-300));
+}
+header.bg-sphere-navy .bg-white :focus-visible {
+  outline-color: rgb(var(--ss-brand-700));
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
 }

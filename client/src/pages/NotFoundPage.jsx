@@ -14,7 +14,7 @@ export default function NotFoundPage() {
       </p>
       <Link
         to="/"
-        className="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-bold rounded-full transition-colors shadow-sm"
+        className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold rounded-full transition-colors shadow-sm"
       >
         <Home className="w-4 h-4" />
         Return to ShopSphere Home

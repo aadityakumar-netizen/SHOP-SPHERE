@@ -7,7 +7,7 @@ export default defineConfig({
   define: {
     'import.meta.env.VITE_SHOPSPHERE_ISOLATED_PREVIEW': JSON.stringify(
       process.env.VERCEL_ENV === 'preview' ||
-      process.env.VERCEL_GIT_COMMIT_REF === 'feat/personalized-recommendations'
+      ['feat/personalized-recommendations', 'feat/ui-ux-redesign'].includes(process.env.VERCEL_GIT_COMMIT_REF)
     ),
   },
   server: {

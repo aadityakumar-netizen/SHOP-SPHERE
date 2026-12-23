@@ -21,11 +21,13 @@ test('preview database guard accepts only explicit shopsphere_preview selection'
   }
 });
 
-test('recommendation feature deployment fails closed even without preview system flag, local and production remain unaffected', () => {
+test('feature deployments fail closed even without preview system flag, local and production remain unaffected', () => {
   const backend = 'mongodb://localhost:27017/shopsphere';
-  assert.throws(() => previewDatabaseName(backend, {
-    VERCEL: '1', VERCEL_GIT_COMMIT_REF: 'feat/personalized-recommendations',
-  }));
+  for (const branch of ['feat/personalized-recommendations', 'feat/ui-ux-redesign']) {
+    const runtime = { VERCEL: '1', VERCEL_GIT_COMMIT_REF: branch };
+    assert.throws(() => previewDatabaseName(backend, runtime));
+    assert.equal(previewDatabaseName(backend + '_preview', runtime), 'shopsphere_preview');
+  }
   assert.equal(previewDatabaseName(backend, { VERCEL_ENV: 'production' }), undefined);
   assert.equal(previewDatabaseName(backend, {}), undefined);
 });

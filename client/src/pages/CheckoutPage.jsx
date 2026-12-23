@@ -224,7 +224,7 @@ export default function CheckoutPage() {
                       onChange={(e) => setFullName(e.target.value)}
                       autoComplete="name"
                       placeholder="Full name"
-                      className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                      className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700"
                     />
                   </div>
                 </div>
@@ -245,7 +245,7 @@ export default function CheckoutPage() {
                       autoComplete="tel"
                       placeholder="9876543210"
                       maxLength={10}
-                      className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                      className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700"
                     />
                   </div>
                 </div>
@@ -266,7 +266,7 @@ export default function CheckoutPage() {
                     onChange={(e) => setStreet(e.target.value)}
                     autoComplete="street-address"
                     placeholder="House number, street, locality"
-                    className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700"
                   />
                 </div>
               </div>
@@ -283,7 +283,7 @@ export default function CheckoutPage() {
                     onChange={(e) => setCity(e.target.value)}
                     autoComplete="address-level2"
                     placeholder="City"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700"
                   />
                 </div>
 
@@ -298,7 +298,7 @@ export default function CheckoutPage() {
                     onChange={(e) => setState(e.target.value)}
                     autoComplete="address-level1"
                     placeholder="State"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700"
                   />
                 </div>
 
@@ -315,7 +315,7 @@ export default function CheckoutPage() {
                     inputMode="numeric"
                     placeholder="PIN code"
                     maxLength={6}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700"
                   />
                 </div>
               </div>
@@ -357,7 +357,7 @@ export default function CheckoutPage() {
                     value={option.value}
                     checked={selected}
                     onChange={() => setPaymentMethod(option.value)}
-                    className="mt-1 w-4 h-4 accent-amber-500"
+                    className="mt-1 w-4 h-4 accent-brand-700"
                   />
 
                   <Icon className="w-5 h-5 text-slate-700 shrink-0 mt-0.5" />
@@ -409,7 +409,7 @@ export default function CheckoutPage() {
             type="submit"
             form="checkout-form"
             disabled={loading || cartItems.length === 0}
-            className="w-full py-2.5 px-4 rounded-full text-xs font-bold bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500/80 shadow-sm transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+            className="w-full py-2.5 px-4 rounded-full text-xs font-bold bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 shadow-sm transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
           >
             <Lock className="w-3.5 h-3.5" />
             <span>

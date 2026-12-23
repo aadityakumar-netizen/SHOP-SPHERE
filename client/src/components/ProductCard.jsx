@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Star, ShoppingCart, Check } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
 import { useCart } from '../context/CartContext';
+import { Surface, Badge } from '../design/primitives';
 
 export default function ProductCard({ product, recommendationReason = null }) {
   const { addToCart } = useCart();
@@ -24,7 +25,7 @@ export default function ProductCard({ product, recommendationReason = null }) {
   };
 
   return (
-    <div className="bg-white rounded-lg border border-slate-200 hover:border-slate-300 hover:shadow-md transition-shadow duration-200 flex flex-col justify-between p-4 h-full">
+    <Surface className="hover:border-slate-300 hover:shadow-md transition-shadow duration-200 flex flex-col justify-between p-4 h-full">
       {/* Top: Product Image */}
       <Link
         to={`/products/${product.slug || product._id}`}
@@ -46,15 +47,15 @@ export default function ProductCard({ product, recommendationReason = null }) {
 
         {/* Product Title */}
         <h3
-          className="text-sm font-medium text-slate-900 group-hover:text-amber-700 transition-colors line-clamp-2 leading-snug mb-1.5"
+          className="text-sm font-medium text-slate-900 group-hover:text-brand-700 transition-colors line-clamp-2 leading-snug mb-1.5"
           title={product.name}
         >
           {product.name}
         </h3>
         {recommendationReason && (
-          <p className="inline-block text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 rounded px-1.5 py-0.5 mb-2 leading-tight">
+          <Badge className="mb-2">
             {recommendationReason}
-          </p>
+          </Badge>
         )}
       </Link>
 
@@ -105,7 +106,7 @@ export default function ProductCard({ product, recommendationReason = null }) {
               ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed shadow-none'
               : added
               ? 'bg-emerald-600 text-white shadow-emerald-200'
-              : 'bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500/60 hover:border-amber-600'
+              : 'bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 hover:border-brand-800'
           }`}
         >
           {added ? (
@@ -117,12 +118,12 @@ export default function ProductCard({ product, recommendationReason = null }) {
             <span>Out of Stock</span>
           ) : (
             <>
-              <ShoppingCart className="w-3.5 h-3.5 text-slate-950" />
+              <ShoppingCart className="w-3.5 h-3.5" />
               <span>Add to Cart</span>
             </>
           )}
         </button>
       </div>
-    </div>
+    </Surface>
   );
 }
