@@ -1,7 +1,11 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { formatCurrency } from '../utils/formatters';
+import RecommendationSection from '../components/RecommendationSection';
+import recommendationService from '../services/recommendationService';
+import { useRecommendations } from '../context/RecommendationContext';
+import { buildCartExclusionIds } from '../utils/recommendationHelpers';
 import {
   ShoppingBag,
   Trash2,
@@ -26,6 +30,34 @@ export default function CartPage() {
   } = useCart();
 
   const navigate = useNavigate();
+  const { revision, getActorContext } = useRecommendations();
+  const [suggestedItems, setSuggestedItems] = useState([]);
+  const [recLoading, setRecLoading] = useState(false);
+  const exclusionKey = buildCartExclusionIds(cartItems).join(',');
+
+  useEffect(() => {
+    if (cartItems.length === 0) {
+      setSuggestedItems([]);
+      return;
+    }
+    let cancelled = false;
+    setRecLoading(true);
+    const exclude = exclusionKey ? exclusionKey.split(',') : [];
+    recommendationService
+      .getPersonalized({ limit: 4, exclude, context: 'cart', actor: getActorContext() })
+      .then((res) => {
+        if (!cancelled) setSuggestedItems(res?.items || []);
+      })
+      .catch(() => {
+        if (!cancelled) setSuggestedItems([]);
+      })
+      .finally(() => {
+        if (!cancelled) setRecLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cartItems.length, exclusionKey, revision, getActorContext]);
 
   // Free shipping threshold: ₹999 (99900 paise)
   const freeShippingThresholdPaise = 99900;
@@ -239,6 +271,19 @@ export default function CartPage() {
             <span>Safe and Secure Checkout</span>
           </div>
         </div>
+      </div>
+
+      {/* Compact You May Also Like */}
+      <div className="pt-4">
+        <RecommendationSection
+          id="cart-you-may-like"
+          title="You May Also Like"
+          subtitle="Complementary in-stock items tailored without affecting your checkout"
+          items={suggestedItems}
+          loading={recLoading}
+          skeletonCount={4}
+          compact
+        />
       </div>
     </div>
   );

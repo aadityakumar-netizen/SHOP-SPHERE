@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useOptionalRecommendations } from '../context/RecommendationContext';
 import productService from '../services/productService';
 import {
   Layers,
@@ -20,6 +21,7 @@ import {
 export default function Navbar() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { totalItemsCount } = useCart();
+  const recommendations = useOptionalRecommendations();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -72,8 +74,16 @@ export default function Navbar() {
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     const params = new URLSearchParams();
-    if (searchQuery.trim()) {
-      params.set('search', searchQuery.trim());
+    const trimmed = searchQuery.trim();
+    if (trimmed) {
+      params.set('search', trimmed);
+      if (recommendations?.trackEvent && trimmed.length >= 2) {
+        recommendations.trackEvent({
+          eventType: 'search',
+          searchQuery: trimmed,
+          category: selectedCategory !== 'all' ? selectedCategory : '',
+        });
+      }
     }
     if (selectedCategory && selectedCategory !== 'all') {
       params.set('category', selectedCategory);

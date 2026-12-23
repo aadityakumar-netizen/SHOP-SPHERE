@@ -4,7 +4,7 @@ import { Star, ShoppingCart, Check } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
 import { useCart } from '../context/CartContext';
 
-export default function ProductCard({ product }) {
+export default function ProductCard({ product, recommendationReason = null }) {
   const { addToCart } = useCart();
   const [added, setAdded] = useState(false);
 
@@ -40,9 +40,19 @@ export default function ProductCard({ product }) {
         </div>
 
         {/* Category Tag */}
-        <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider block mb-1">
-          {product.category}
-        </span>
+        <div className="flex items-center justify-between gap-2 mb-1">
+          <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider truncate">
+            {product.category}
+          </span>
+          {recommendationReason && (
+            <span
+              className="text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200/80 rounded px-1.5 py-0.5 truncate max-w-[65%]"
+              title={recommendationReason}
+            >
+              {recommendationReason}
+            </span>
+          )}
+        </div>
 
         {/* Product Title */}
         <h3

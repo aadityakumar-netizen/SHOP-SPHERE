@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { formatDate } from '../utils/formatters';
+import { useRecommendations } from '../context/RecommendationContext';
 import {
   User,
   Mail,
@@ -17,6 +18,36 @@ import {
 export default function ProfilePage() {
   const { user, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
+  const { personalizationEnabled, setPersonalizationEnabled, clearHistory } = useRecommendations();
+  const [privacyStatus, setPrivacyStatus] = useState(null);
+  const [privacyBusy, setPrivacyBusy] = useState(false);
+
+  const handleTogglePersonalization = async () => {
+    setPrivacyBusy(true);
+    setPrivacyStatus(null);
+    try {
+      const next = !personalizationEnabled;
+      await setPersonalizationEnabled(next);
+      setPrivacyStatus(next ? 'Personalized recommendations enabled.' : 'Personalized tracking paused. Showing popular items instead.');
+    } catch {
+      setPrivacyStatus('Could not update preference right now.');
+    } finally {
+      setPrivacyBusy(false);
+    }
+  };
+
+  const handleClearRecHistory = async () => {
+    setPrivacyBusy(true);
+    setPrivacyStatus(null);
+    try {
+      await clearHistory();
+      setPrivacyStatus('Recommendation history cleared. Past activity will no longer influence recommendations.');
+    } catch {
+      setPrivacyStatus('Could not clear history right now.');
+    } finally {
+      setPrivacyBusy(false);
+    }
+  };
 
   const handleLogout = () => {
     logout();
@@ -140,6 +171,63 @@ export default function ProfilePage() {
             <p className="text-sm font-bold text-slate-900">{formatDate(user.createdAt)}</p>
           </div>
         </div>
+      </div>
+
+      {/* Personalization & Privacy Card */}
+      <div className="bg-white rounded-lg border border-slate-200 p-6 shadow-sm space-y-4">
+        <div className="pb-3 border-b border-slate-200">
+          <h2 className="text-base font-bold text-slate-900">Personalization &amp; Privacy</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Control how ShopSphere tailors product recommendations. Guest sessions are reset on sign-in and never merged into your account.
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-slate-50 rounded-md border border-slate-200">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">
+              Personalized Recommendations
+            </p>
+            <p className="text-xs text-slate-500">
+              {personalizationEnabled
+                ? 'Active — using your views, searches, cart activity, and eligible orders.'
+                : 'Paused — browsing activity is not tracked and popular picks are shown.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={personalizationEnabled}
+            onClick={handleTogglePersonalization}
+            disabled={privacyBusy}
+            className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors disabled:opacity-50 ${
+              personalizationEnabled
+                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                : 'bg-slate-200 text-slate-800 hover:bg-slate-300'
+            }`}
+          >
+            {personalizationEnabled ? 'Enabled' : 'Disabled'}
+          </button>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">
+            Clearing history deletes your tracked interactions and hides earlier orders from personalization without affecting your order receipts.
+          </p>
+          <button
+            type="button"
+            onClick={handleClearRecHistory}
+            disabled={privacyBusy}
+            className="shrink-0 px-4 py-2 rounded-md text-xs font-semibold border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition-colors disabled:opacity-50"
+          >
+            Clear History
+          </button>
+        </div>
+
+        {privacyStatus && (
+          <p className="text-xs font-medium text-emerald-700" role="status">
+            {privacyStatus}
+          </p>
+        )}
       </div>
     </div>
   );
