@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { SaleLabel, useFlashRefresh } from '../components/FlashSale';
+import productService from '../services/productService';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { formatCurrency } from '../utils/formatters';
@@ -23,9 +25,35 @@ export default function CartPage() {
     updateQuantity,
     removeFromCart,
     clearCart,
+    refreshCart,
   } = useCart();
 
   const navigate = useNavigate();
+  const [priceChanged, setPriceChanged] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const version = useRef(0);
+  const unavailable = cartItems.some(item => item.quantity > item.product.stock);
+
+  async function checkCart() {
+    if (!cartItems.length) return;
+    const pending = ++version.current;
+    try {
+      const latest = await productService.getKitCatalog();
+      if (pending !== version.current) return;
+      if (cartItems.some(({ product }) => latest.some(p => p._id === product._id && p.pricePaise !== product.pricePaise))) {
+        setPriceChanged(true);
+      }
+      refreshCart(latest);
+      setFailed(false);
+    } catch {
+      if (pending === version.current) setFailed(true);
+    }
+  }
+  useEffect(() => {
+    checkCart();
+    return () => { version.current++; };
+  }, []);
+  useFlashRefresh(cartItems.map(item => item.product), checkCart, 60000);
 
   // Free shipping threshold: ₹999 (99900 paise)
   const freeShippingThresholdPaise = 99900;
@@ -81,6 +109,8 @@ export default function CartPage() {
             </button>
           </div>
 
+          {priceChanged && <p role="status" className="bg-amber-50 text-amber-950 p-3 rounded-lg text-sm">A price has changed. Review the updated total before checkout.</p>}
+          {failed && <p role="alert" className="text-sm">Could not refresh prices. <button className="underline" onClick={checkCart}>Try again</button></p>}
           {/* Cart Items Table / List */}
           <div className="divide-y divide-slate-200">
             {cartItems.map((item) => (
@@ -128,9 +158,12 @@ export default function CartPage() {
                   </div>
 
                   {/* Stock status indicator */}
-                  <span className="text-xs font-medium text-emerald-700 block">
-                    In Stock
-                  </span>
+                  <SaleLabel sale={item.product.flashSale} />
+                  {item.quantity > item.product.stock ? (
+                    <p className="text-xs font-semibold text-rose-800">
+                      {item.product.stock ? 'Only ' + item.product.stock + ' available. Reduce quantity.' : 'Unavailable. Remove this item to continue.'}
+                    </p>
+                  ) : <p className="text-xs text-emerald-700">In stock</p>}
 
                   {/* Controls: Quantity & Delete */}
                   <div className="flex items-center gap-4 pt-1 text-xs">
@@ -227,7 +260,8 @@ export default function CartPage() {
           <button
             type="button"
             onClick={() => navigate('/checkout')}
-            className="w-full py-2.5 px-4 rounded-full text-xs font-bold bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500/80 shadow-sm transition-all active:scale-[0.99] flex items-center justify-center gap-1.5"
+            disabled={unavailable}
+            className="disabled:opacity-50 w-full py-2.5 px-4 rounded-full text-xs font-bold bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500/80 shadow-sm transition-all active:scale-[0.99] flex items-center justify-center gap-1.5"
           >
             <span>Proceed to Buy</span>
             <ArrowRight className="w-3.5 h-3.5" />

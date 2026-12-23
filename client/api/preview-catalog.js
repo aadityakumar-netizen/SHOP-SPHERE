@@ -10,7 +10,7 @@ export default async function previewCatalog(req, res) {
 
   const api = process.env.VITE_API_URL || 'https://shopsphere-backend-roan.vercel.app/api/v1';
   const url = new URL(api.replace(/\/+$/, '') + path);
-  for (const key of ['category', 'search', 'page', 'sort', 'limit', 'inStockOnly']) {
+  for (const key of ['category', 'search', 'page', 'sort', 'limit', 'inStockOnly', 'flashOnly']) {
     if (query.has(key)) url.searchParams.set(key, query.get(key));
   }
   res.setHeader('Cache-Control', 'private, no-store');

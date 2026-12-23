@@ -1,3 +1,4 @@
+import { cartQuote } from '../utils/flashSale';
 import { mergeKit } from '../utils/kit';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
@@ -27,6 +28,8 @@ export const CartProvider = ({ children }) => {
       return { items, checkoutKey: items.length ? previous.checkoutKey || nextKey : null };
     });
   };
+
+  const refreshCart = catalog => setCartItems(items => cartQuote(items, catalog));
 
   const addKit = (picks, catalog) => {
     const updated = mergeKit(cartItems, picks, catalog);
@@ -76,6 +79,8 @@ export const CartProvider = ({ children }) => {
         const updated = [...prevItems];
         updated[existingIndex] = {
           ...updated[existingIndex],
+          product: { ...updated[existingIndex].product, stock: product.stock,
+            pricePaise: product.pricePaise, flashSale: product.flashSale },
           quantity: targetQty,
         };
         return updated;
@@ -91,6 +96,7 @@ export const CartProvider = ({ children }) => {
               pricePaise: product.pricePaise,
               stock: product.stock,
               slug: product.slug,
+              flashSale: product.flashSale,
               category: product.category,
             },
             quantity: safeQty,
@@ -160,6 +166,7 @@ export const CartProvider = ({ children }) => {
     totalAmountPaise,
     addToCart,
     addKit,
+    refreshCart,
     updateQuantity,
     removeFromCart,
     clearCart,

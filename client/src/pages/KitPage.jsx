@@ -1,3 +1,4 @@
+import { SaleLabel, useFlashRefresh } from '../components/FlashSale';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -32,6 +33,7 @@ function KitRow({ product, color, pinned, alternatives, onPin, onSwap, expanded,
             </div>
             <h3 className="font-semibold text-slate-900 leading-snug mt-1 break-words">{name}</h3>
             <p className="mt-1 text-base font-bold">{money(pricePaise)}</p>
+            <SaleLabel sale={product.flashSale} />
           </div>
           <div className="flex items-center gap-1">
             <button type="button" aria-pressed={pinned} aria-label={(pinned ? 'Unlock ' : 'Lock ') + category}
@@ -107,6 +109,16 @@ export default function KitPage() {
     }).catch(() => { if (!cancelled) setLoadFailed(true); });
     return () => { cancelled = true; active.current = false; };
   }, [attempt]);
+
+  useFlashRefresh(catalog || [], async () => {
+    if (!active.current || busy.current) return;
+    try {
+      const latest = await productService.getKitCatalog();
+      if (active.current && !busy.current) setCatalog(latest);
+    } catch {
+      // Add-to-cart still requires a successful fresh quote.
+    }
+  });
 
   if (loadFailed) return (
     <section role="alert" className="rounded-2xl bg-white text-center p-10 space-y-4">

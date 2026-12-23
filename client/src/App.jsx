@@ -11,6 +11,7 @@ import CartPage from './pages/CartPage';
 import CheckoutPage from './pages/CheckoutPage';
 import OrderConfirmationPage from './pages/OrderConfirmationPage';
 import OrderHistoryPage from './pages/OrderHistoryPage';
+import FlashSalesPage from './pages/FlashSalesPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -62,6 +63,9 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route path="admin/flash-sales" element={
+                <ProtectedRoute requireAdmin><FlashSalesPage /></ProtectedRoute>
+              } />
               <Route path="login" element={<LoginPage />} />
               <Route path="register" element={<RegisterPage />} />
               <Route

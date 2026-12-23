@@ -23,6 +23,19 @@ Run `npm --prefix client ci` followed by `npm --prefix client test`. The suite c
 
 On Vercel previews, a GET-only function relays public catalog reads. A separate same-origin endpoint handles sign-in, registration and session checks against the live ShopSphere account service. Registration creates a real store account. Production uses the existing API directly.
 
+## Run a limited flash sale
+
+Sign in as an admin and open **Admin dashboard → Flash sales** (`/admin/flash-sales`). Select a product, enter a lower price, set a unit limit and choose 1 to 1,440 minutes. Check the preview, then select **Launch flash sale** and confirm. The Vercel preview only lets you plan. Launch and end controls are disabled there.
+
+No sale starts on deployment. The storefront shows a countdown and the available allocation during a sale. Active deals refresh every 12 seconds in a visible tab. **End sale** restores regular pricing for new orders immediately. Sold-out deals return to the regular price even if the timer is still running. A cancellation can return a unit to the same sale before its deadline.
+
+- The server keeps the catalog price intact. It checks each cart price again at checkout. A changed price returns HTTP 409 so the shopper can review the updated cart.
+- One MongoDB transaction deducts both physical inventory and discounted units. Each discounted order line records the campaign ID. Cancelling an old order cannot increase a new campaign's allowance.
+- A sale order awaiting Razorpay or demo payment gets a 15-minute hold. COD, completed demo payments, settled orders and orders without sale items are exempt. The server reclaims overdue holds on catalog, checkout and order requests in batches of up to 10. With no traffic, cleanup waits for a request. Cancellation preserves the order and its retry key.
+- A captured payment and stock release compete on the order document. A capture received after cancellation stays flagged for reconciliation.
+
+The checkout suite below also races 100 shoppers for 10 discounts on a product with 15 physical units. It checks for exactly 10 discounted orders, 90 conflicts and 5 units still available at the regular price.
+
 ## Reproduce a last-item race
 
 Run these commands from the repository root with Node.js 20 or newer.

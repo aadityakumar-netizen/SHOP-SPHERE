@@ -70,9 +70,9 @@ export function mergeKit(cart, picks, latest) {
       return null;
     }
     const index = result.findIndex(item => item.product._id === pick._id);
-    const { _id, name, imageUrl, pricePaise, stock, slug, category } = current;
+    const { _id, name, imageUrl, pricePaise, stock, slug, category, flashSale } = current;
     const item = {
-      product: { _id, name, imageUrl, pricePaise, stock, slug, category },
+      product: { _id, name, imageUrl, pricePaise, stock, slug, category, ...(flashSale && { flashSale }) },
       quantity: (result[index]?.quantity || 0) + 1,
     };
     if (index === -1) result.push(item);
