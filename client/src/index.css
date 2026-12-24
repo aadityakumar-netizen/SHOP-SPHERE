@@ -6,6 +6,7 @@
 @import './design/purchase.css';
 @import './design/orders.css';
 @import './design/account.css';
+@import './design/kit.css';
 
 @tailwind base;
 @tailwind components;

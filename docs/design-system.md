@@ -47,3 +47,9 @@ Run `npm test` in client and `npm run build` for the client build. Backend integ
 - Shared responsive sign-in/registration form with explicit labels, password visibility, native autocomplete attributes, inline validation matching the backend, single-flight submission and sanitized server-error states. Login and registration preserve approved in-app protected destinations. Hardcoded quick-fill account passwords are no longer exposed by the sign-in UI; existing accounts and preview registration continue to work.
 - Customer account uses a responsive identity panel, actual account details, order and shopping shortcuts, existing admin-only entry and a privacy settings surface. No unimplemented profile editing or password-reset actions.
 - Recommendation preferences are keyed to the current session, show loading/retry on an unconfirmed read and do not claim success without a server response. Clearing history requires confirmation; purchase records remain untouched. No new backend routes, privilege changes, deployment configuration, or database schema.
+
+### Phase 9 — Smart Kit Builder
+- Responsive budget and category planner, per-category cost allocation, remaining budget, review-backed ratings, product links and image fallbacks; real alternatives show the resulting total and require a feasible kit.
+- The multiple-choice knapsack optimizer, exact integer-paise math, stable ties, category selection and lock semantics are unchanged. Initial categories account for stock already in the cart.
+- Manual refresh retains budget, categories and locks. Failed verification blocks addition until refreshed; changed prices or stock require explicit review before adding. All-or-nothing cart insertion revalidates the exact displayed picks with current cart quantities and a fresh complete catalogue. Superseded/unmounted requests are cancelled.
+- No changes to backend, proxy routes, deployment protection or production configuration.
