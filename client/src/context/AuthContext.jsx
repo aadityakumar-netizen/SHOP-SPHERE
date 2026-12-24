@@ -42,9 +42,9 @@ export const AuthProvider = ({ children }) => {
   /**
    * Login handler
    */
-  const login = async (email, password) => {
-    const data = await authService.login({ email, password });
-    if (data.token) {
+  const login = async (email, password, { signal } = {}) => {
+    const data = await authService.login({ email, password }, { signal });
+    if (data.token && !signal?.aborted) {
       localStorage.setItem('shopsphere_token', data.token);
       setToken(data.token);
       setUser(data.user);
@@ -55,9 +55,9 @@ export const AuthProvider = ({ children }) => {
   /**
    * Register handler
    */
-  const register = async (name, email, password) => {
-    const data = await authService.register({ name, email, password });
-    if (data.token) {
+  const register = async (name, email, password, { signal } = {}) => {
+    const data = await authService.register({ name, email, password }, { signal });
+    if (data.token && !signal?.aborted) {
       localStorage.setItem('shopsphere_token', data.token);
       setToken(data.token);
       setUser(data.user);

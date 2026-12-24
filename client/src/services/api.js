@@ -33,8 +33,8 @@ api.interceptors.response.use(
     const customError = new Error(message);
     if (error.response?.data) {
       customError.data = error.response.data;
-      customError.status = error.response.status;
     }
+    if (error.response) customError.status = error.response.status;
     return Promise.reject(customError);
   }
 );

@@ -1,4 +1,4 @@
-﻿import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from './AuthContext';
 import recommendationService from '../services/recommendationService';
 
@@ -42,13 +42,24 @@ function writeGuestOptOut(optedOut) {
 }
 
 export function RecommendationProvider({ children }) {
-  const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const { user, token: accountToken, isAuthenticated, loading: authLoading } = useAuth();
   const activeUserId = user?.id || user?._id || null;
 
   const [guestToken, setGuestToken] = useState(() => readStoredGuestToken());
   const [guestOptOut, setGuestOptOut] = useState(() => readGuestOptOut());
-  const [personalizationEnabled, setPersonalizationEnabledState] = useState(() => !readGuestOptOut());
-  const [prefsLoading, setPrefsLoading] = useState(false);
+  // Never display another account's preference or guess an enabled state on a failed read.
+  const [accountPreference, setAccountPreference] = useState(null);
+  const [prefsAttempt, setPrefsAttempt] = useState(0);
+  const currentPreference = accountPreference?.token === accountToken ? accountPreference : null;
+  const prefsLoading = isAuthenticated && (!currentPreference || currentPreference.status === 'loading');
+  const prefsError = isAuthenticated && currentPreference?.status === 'error';
+  const personalizationEnabled = isAuthenticated
+    ? currentPreference?.status === 'ready' && currentPreference.enabled
+    : !guestOptOut;
+  const refreshPreferences = useCallback(() => {
+    setAccountPreference(null);
+    setPrefsAttempt(n => n + 1);
+  }, []);
   const [revision, setRevision] = useState(0);
 
   const prevActorRef = useRef(undefined);
@@ -83,34 +94,19 @@ export function RecommendationProvider({ children }) {
     prevActorRef.current = actorKey;
   }, [activeUserId, authLoading, guestToken, bumpRevision]);
 
-  // Load authoritative account preference when signed in, or local preference for guests
+  // Account preferences are authoritative; guests retain their local preference.
   useEffect(() => {
-    if (authLoading) return;
-    if (!isAuthenticated) {
-      setPersonalizationEnabledState(!guestOptOut);
-      return;
-    }
-
+    if (authLoading || !isAuthenticated || !accountToken) return;
     let cancelled = false;
-    setPrefsLoading(true);
-    recommendationService
-      .getPreferences()
-      .then((res) => {
-        if (!cancelled && res?.preferences) {
-          setPersonalizationEnabledState(res.preferences.personalizationEnabled !== false);
-        }
-      })
-      .catch(() => {
-        // Never interrupt browsing if preferences cannot be reached
-      })
-      .finally(() => {
-        if (!cancelled) setPrefsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated, activeUserId, authLoading, guestOptOut]);
+    setAccountPreference({ token:accountToken, status:'loading' });
+    recommendationService.getPreferences().then(res => {
+      if (!res?.success || typeof res.preferences?.personalizationEnabled !== 'boolean') throw new Error('Preference not confirmed');
+      if (!cancelled) setAccountPreference({ token:accountToken, status:'ready', enabled:res.preferences.personalizationEnabled });
+    }).catch(() => {
+      if (!cancelled) setAccountPreference({ token:accountToken, status:'error' });
+    });
+    return () => { cancelled = true; };
+  }, [isAuthenticated, accountToken, authLoading, prefsAttempt]);
 
   const ensureGuestToken = useCallback(async () => {
     if (authLoading || isAuthenticated || guestOptOut) return null;
@@ -213,6 +209,8 @@ export function RecommendationProvider({ children }) {
     }
 
     const res = await recommendationService.clearHistory(actor);
+    if (!res?.success) throw new Error('History clear not confirmed');
+    if (isAuthenticated && localStorage.getItem('shopsphere_token') !== accountToken) return res;
     if (!isAuthenticated) {
       writeStoredGuestToken(null);
       setGuestToken(null);
@@ -220,19 +218,25 @@ export function RecommendationProvider({ children }) {
     recentViewCacheRef.current.clear();
     bumpRevision();
     return res;
-  }, [getActorContext, isAuthenticated, bumpRevision]);
+  }, [getActorContext, isAuthenticated, accountToken, bumpRevision]);
 
   const setPersonalizationEnabled = useCallback(
     async (enabled) => {
       const next = Boolean(enabled);
       if (isAuthenticated) {
-        const res = await recommendationService.updatePreferences(next);
-        setPersonalizationEnabledState(
-          res?.preferences ? res.preferences.personalizationEnabled !== false : next
-        );
-        recentViewCacheRef.current.clear();
-        bumpRevision();
-        return res;
+        try {
+          const res = await recommendationService.updatePreferences(next);
+          if (!res?.success || typeof res.preferences?.personalizationEnabled !== 'boolean') throw new Error('Preference not confirmed');
+          if (localStorage.getItem('shopsphere_token') === accountToken) {
+            setAccountPreference({ token:accountToken, status:'ready', enabled:res.preferences.personalizationEnabled });
+            recentViewCacheRef.current.clear();
+            bumpRevision();
+          }
+          return res;
+        } catch (error) {
+          if (localStorage.getItem('shopsphere_token') === accountToken) setAccountPreference({ token:accountToken, status:'error' });
+          throw error;
+        }
       }
 
       // Guest toggle: when opting out, wipe any existing guest history immediately
@@ -252,18 +256,19 @@ export function RecommendationProvider({ children }) {
 
       writeGuestOptOut(!next);
       setGuestOptOut(!next);
-      setPersonalizationEnabledState(next);
       recentViewCacheRef.current.clear();
       bumpRevision();
       return { success: true, preferences: { personalizationEnabled: next } };
     },
-    [isAuthenticated, guestToken, bumpRevision]
+    [isAuthenticated, accountToken, guestToken, bumpRevision]
   );
 
   const value = {
     guestToken,
     personalizationEnabled,
     prefsLoading,
+    prefsError,
+    refreshPreferences,
     revision,
     getActorContext,
     trackEvent,

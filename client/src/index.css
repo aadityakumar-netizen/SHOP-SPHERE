@@ -5,6 +5,7 @@
 @import './design/product-details.css';
 @import './design/purchase.css';
 @import './design/orders.css';
+@import './design/account.css';
 
 @tailwind base;
 @tailwind components;
