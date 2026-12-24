@@ -36,3 +36,9 @@ Run `npm test` in client and `npm run build` for the client build. Backend integ
 - Cart quote is tied to the requested IDs and quantities; stale responses are ignored. Prices remain in integer paise. Missing items prevent a complete quote; saved details are explicitly estimates until validated.
 - Delivery details are validated locally and on the backend. Payment methods keep the existing COD, Razorpay test and simulated payment flows. No card details are collected.
 - An uncertain create-order response retains the existing checkout reference (no shipping details stored), and retries the same request rather than creating a new reference. Order creation remains authoritative for final price and inventory.
+
+### Phase 7 — Order history & confirmation
+- Search by product or order number, filter by recorded fulfillment state or outstanding Razorpay payment, and open the saved order directly. Empty, loading, network failure and zero-result states remain distinct.
+- Order details reuse transaction surfaces, snapshot prices, an actual recorded-state timeline, responsive delivery and payment sections, and a printable order summary. No invented courier tracking or delivery estimates.
+- Payment state is independent of fulfillment, demo completion never means paid, and only server-reported verified Razorpay records display gateway receipt information. Existing protected API endpoints and order lifecycle remain authoritative.
+- Refreshes cancel superseded reads. Gateway actions cannot start while a mutation is pending or the order status is stale; callbacks are scoped to the originating order/session and verification remains server-side.

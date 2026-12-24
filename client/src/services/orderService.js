@@ -24,8 +24,8 @@ export const orderService = {
   /**
    * Fetch customer's own order history
    */
-  async getMyOrders() {
-    const response = await api.get('/orders/my');
+  async getMyOrders({ signal } = {}) {
+    const response = await api.get('/orders/my', { signal });
     return response.data;
   },
 
@@ -33,8 +33,8 @@ export const orderService = {
    * Fetch single order details by ID
    * @param {string} orderId
    */
-  async getOrderById(orderId) {
-    const response = await api.get(`/orders/${orderId}`);
+  async getOrderById(orderId, { signal } = {}) {
+    const response = await api.get(`/orders/${orderId}`, { signal });
     return response.data;
   },
 
