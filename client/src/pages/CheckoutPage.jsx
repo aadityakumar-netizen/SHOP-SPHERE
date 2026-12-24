@@ -1,496 +1,138 @@
-﻿
-import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AlertCircle, ArrowLeft, ArrowRight, ChevronRight, CreditCard, Landmark, Loader2, Lock, MapPin, Truck, Wallet } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { Field } from '../design/primitives';
+import PurchaseSummary,{QuoteStatus} from '../components/PurchaseSummary';
+import useCartQuote from '../hooks/useCartQuote';
 import orderService from '../services/orderService';
-import { formatCurrency } from '../utils/formatters';
-import {
-  MapPin,
-  Phone,
-  User,
-  CreditCard,
-  ShieldCheck,
-  Lock,
-  AlertCircle,
-  Truck,
-  Wallet,
-  Landmark,
-  CheckCircle2,
-} from 'lucide-react';
+import { checkoutPayload, checkoutWasAttempted, forgetCheckoutAttempt, markCheckoutAttempt, validateDelivery } from '../utils/cartCheckout';
 
-export default function CheckoutPage() {
-  const { user } = useAuth();
-  const {
-    cartItems,
-    checkoutKey,
-    totalItemsCount,
-    subtotalPaise,
-    shippingPaise,
-    totalAmountPaise,
-    clearCart,
-  } = useCart();
+const fields=[
+  {name:'fullName',label:'Full name',placeholder:'Full name',autoComplete:'name'},
+  {name:'phone',label:'Mobile number',placeholder:'9876543210',autoComplete:'tel',type:'tel',maxLength:10},
+  {name:'street',label:'House number, street and locality',placeholder:'House number, street, locality',autoComplete:'street-address',wide:true},
+  {name:'city',label:'City',placeholder:'City',autoComplete:'address-level2'},
+  {name:'state',label:'State',placeholder:'State',autoComplete:'address-level1'},
+  {name:'postalCode',label:'PIN code',placeholder:'PIN code',autoComplete:'postal-code',inputMode:'numeric',maxLength:6},
+];
+const paymentOptions=[
+  {value:'razorpay',title:'Razorpay Test Checkout',description:'Continue to the gateway after creating your order. Test mode only.',icon:CreditCard},
+  {value:'cod',title:'Cash on Delivery (COD)',description:'Pay when your order arrives. No online payment now.',icon:Truck},
+  {value:'demo-card',title:'Card demo',description:'Simulate a card payment.',icon:CreditCard,demo:true},
+  {value:'demo-netbanking',title:'Netbanking demo',description:'Simulate a bank transfer.',icon:Landmark,demo:true},
+  {value:'demo-wallet',title:'Wallet demo',description:'Simulate a wallet payment.',icon:Wallet,demo:true},
+];
 
-  const navigate = useNavigate();
-
-  const [fullName, setFullName] = useState(user?.name || '');
-  const [phone, setPhone] = useState('');
-  const [street, setStreet] = useState('');
-  const [city, setCity] = useState('');
-  const [state, setState] = useState('');
-  const [postalCode, setPostalCode] = useState('');
-
-  const submitting = useRef(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  // razorpay | demo-card | demo-netbanking | demo-wallet | cod
-  const [paymentMethod, setPaymentMethod] = useState('razorpay');
-
-  useEffect(() => {
-    if (cartItems.length === 0) {
-      navigate('/cart', { replace: true });
-    }
-  }, [cartItems, navigate]);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (submitting.current) return;
-    setError(null);
-
-    if (!/^[6-9]\d{9}$/.test(phone.trim())) {
-      setError('Please provide a valid 10-digit Indian mobile number.');
-      return;
-    }
-
-    if (!/^\d{6}$/.test(postalCode.trim())) {
-      setError('Please provide a valid 6-digit Indian PIN code.');
-      return;
-    }
-
-    if (!cartItems.length) {
-      setError('Your cart is empty. Add an item before checkout.');
-      return;
-    }
-
-    submitting.current = true;
-    setLoading(true);
-
-    try {
-      const isDemoPayment = paymentMethod.startsWith('demo-');
-
-      const orderPayload = {
-        paymentMethod: isDemoPayment ? 'demo' : paymentMethod,
-        ...(isDemoPayment && {
-          demoPaymentMethod: paymentMethod.replace('demo-', ''),
-        }),
-        items: cartItems.map((item) => ({
-          productId: item.product._id,
-          quantity: item.quantity,
-        })),
-        shippingAddress: {
-          fullName: fullName.trim(),
-          phone: phone.trim(),
-          street: street.trim(),
-          city: city.trim(),
-          state: state.trim(),
-          postalCode: postalCode.trim(),
-        },
-      };
-
-      const res = await orderService.createOrder(orderPayload, checkoutKey);
-
-      if (res.success && res.order) {
-        clearCart();
-        navigate(`/orders/${res.order._id}`, { replace: true });
-      } else {
-        setError(res.message || 'Could not place order. Please try again.');
-      }
-    } catch (err) {
-      setError(
-        !err.status || err.status >= 500
-          ? 'We could not confirm your order. Retry with the same details or check Your Orders.'
-          : err.message
-      );
-    } finally {
-      submitting.current = false;
-      setLoading(false);
-    }
+export default function CheckoutPage(){
+  const {user}=useAuth();
+  const cart=useCart();
+  const {cartItems,checkoutKey,clearCart}=cart;
+  const navigate=useNavigate();
+  const check=useCartQuote(cartItems);
+  const [address,setAddress]=useState(()=>({fullName:user?.name||'',phone:'',street:'',city:'',state:'',postalCode:''}));
+  const [method,setMethod]=useState('razorpay');
+  const [errors,setErrors]=useState({});
+  const [error,setError]=useState('');
+  const [loading,setLoading]=useState(false);
+  const [retryLocked,setRetryLocked]=useState(false);
+  const [attempted,setAttempted]=useState(()=>checkoutWasAttempted(localStorage,checkoutKey));
+  const submitting=useRef(false),active=useRef(false),succeeded=useRef(false),retryPayload=useRef(null);
+  const currentKey=useRef(checkoutKey);
+  currentKey.current=checkoutKey;
+  useEffect(()=>{active.current=true;window.scrollTo({top:0,behavior:'instant'});return()=>{active.current=false;};},[]);
+  useEffect(()=>{if(!cartItems.length&&!succeeded.current)navigate('/cart',{replace:true});},[cartItems.length,navigate]);
+  const previousAttempt=attempted||checkoutWasAttempted(localStorage,checkoutKey);
+  const ready=check.status==='ready'&&check.quote.valid;
+  const change=(name,value)=>{
+    setAddress(old=>({...old,[name]:value}));
+    setErrors(old=>({...old,[name]:undefined}));
   };
-
-  const paymentOptions = [
-    {
-      value: 'razorpay',
-      title: 'Razorpay Test Checkout',
-      description:
-        'Open the Razorpay test checkout. Available payment methods are controlled by the gateway.',
-      icon: CreditCard,
-      simulation: false,
-    },
-    {
-      value: 'demo-card',
-      title: 'Card Demo',
-      description:
-        'Simulate a card payment for your portfolio demo. No bank transaction.',
-      icon: CreditCard,
-      simulation: true,
-    },
-    {
-      value: 'demo-netbanking',
-      title: 'Netbanking Demo',
-      description:
-        'Simulate a netbanking payment. No bank login or transfer occurs.',
-      icon: Landmark,
-      simulation: true,
-    },
-    {
-      value: 'demo-wallet',
-      title: 'Wallet Demo',
-      description:
-        'Simulate a wallet payment. No real wallet balance is used.',
-      icon: Wallet,
-      simulation: true,
-    },
-    {
-      value: 'cod',
-      title: 'Cash on Delivery (COD)',
-      description: 'Pay when your order arrives. No online payment now.',
-      icon: Truck,
-      simulation: false,
-    },
-  ];
-
-  return (
-    <div className="max-w-6xl mx-auto space-y-6">
-      <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-            Checkout
-          </h1>
-          <p className="text-xs text-slate-500">
-            Review your order and select your delivery details
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5 text-xs text-slate-500">
-          <Lock className="w-4 h-4 text-emerald-600" />
-          <span className="font-medium text-slate-700">
-            Secure Checkout
-          </span>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8 space-y-5">
-          {/* Delivery address */}
-          <div className="bg-white rounded-lg border border-slate-200 p-6 shadow-sm space-y-4">
-            <div className="flex items-center gap-2 pb-3 border-b border-slate-200">
-              <span className="w-6 h-6 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center">
-                1
-              </span>
-              <h2 className="text-base font-bold text-slate-900">
-                Delivery address
-              </h2>
-            </div>
-
-            {error && (
-              <div
-                role="alert"
-                className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2"
-              >
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <form
-              id="checkout-form"
-              onSubmit={handleSubmit}
-              className="space-y-4 text-xs"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 block">
-                    Full Name
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                      <User className="w-3.5 h-3.5" />
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      autoComplete="name"
-                      placeholder="Full name"
-                      className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 block">
-                    Mobile Number (10 digits)
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                      <Phone className="w-3.5 h-3.5" />
-                    </div>
-                    <input
-                      type="tel"
-                      required
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      autoComplete="tel"
-                      placeholder="9876543210"
-                      maxLength={10}
-                      className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700 block">
-                  Flat, House no., Building, Apartment
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                    <MapPin className="w-3.5 h-3.5" />
-                  </div>
-                  <input
-                    type="text"
-                    required
-                    value={street}
-                    onChange={(e) => setStreet(e.target.value)}
-                    autoComplete="street-address"
-                    placeholder="House number, street, locality"
-                    className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 block">
-                    Town / City
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    autoComplete="address-level2"
-                    placeholder="City"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 block">
-                    State
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={state}
-                    onChange={(e) => setState(e.target.value)}
-                    autoComplete="address-level1"
-                    placeholder="State"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 block">
-                    6-Digit PIN Code
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={postalCode}
-                    onChange={(e) => setPostalCode(e.target.value)}
-                    autoComplete="postal-code"
-                    inputMode="numeric"
-                    placeholder="PIN code"
-                    maxLength={6}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-700"
-                  />
-                </div>
-              </div>
-            </form>
-          </div>
-
-          {/* Payment selection */}
-          <div className="bg-white rounded-lg border border-slate-200 p-6 shadow-sm space-y-4">
-            <div className="flex items-center gap-2 pb-3 border-b border-slate-200">
-              <span className="w-6 h-6 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center">
-                2
-              </span>
-              <h2 className="text-base font-bold text-slate-900">
-                Choose payment method
-              </h2>
-            </div>
-
-            <p className="text-xs text-slate-600">
-              Select a payment option. Demo methods are simulations, not real
-              financial transactions.
-            </p>
-
-            {paymentOptions.map((option) => {
-              const Icon = option.icon;
-              const selected = paymentMethod === option.value;
-
-              return (
-                <label
-                  key={option.value}
-                  className={`flex items-start gap-3 p-4 rounded-md border cursor-pointer transition-colors ${
-                    selected
-                      ? 'border-amber-500 bg-amber-50'
-                      : 'border-slate-200 bg-slate-50 hover:border-slate-300'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value={option.value}
-                    checked={selected}
-                    onChange={() => setPaymentMethod(option.value)}
-                    className="mt-1 w-4 h-4 accent-brand-700"
-                  />
-
-                  <Icon className="w-5 h-5 text-slate-700 shrink-0 mt-0.5" />
-
-                  <div className="flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-xs font-semibold text-slate-900">
-                        {option.title}
-                      </p>
-
-                      {option.simulation && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                          SIMULATION ONLY
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      {option.description}
-                    </p>
-
-                    {option.simulation && (
-                      <p className="text-[11px] font-medium text-emerald-700 mt-1">
-                        No money charged. Order will not be marked as paid.
-                      </p>
-                    )}
-                  </div>
-
-                  {selected && (
-                    <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" />
-                  )}
-                </label>
-              );
-            })}
-
-            {paymentMethod.startsWith('demo-') && (
-              <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                <strong>Demo mode:</strong> ShopSphere will record a simulated
-                payment result. This does not contact your bank, debit your
-                account, or verify a real payment.
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Order summary */}
-        <div className="lg:col-span-4 bg-white rounded-lg border border-slate-200 p-5 shadow-sm space-y-4">
-          <button
-            type="submit"
-            form="checkout-form"
-            disabled={loading || cartItems.length === 0}
-            className="w-full py-2.5 px-4 rounded-full text-xs font-bold bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 shadow-sm transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
-          >
-            <Lock className="w-3.5 h-3.5" />
-            <span>
-              {loading ? 'Placing order...' : 'Use this address & Place order'}
-            </span>
-          </button>
-
-          <p className="text-[11px] text-slate-500 text-center leading-tight">
-            By placing your order, you agree to ShopSphere's privacy notice and
-            conditions of use.
-          </p>
-
-          <div className="pt-3 border-t border-slate-200 space-y-2 text-xs">
-            <h3 className="font-bold text-slate-900">Order Summary</h3>
-
-            <div className="flex items-center justify-between text-slate-600">
-              <span>Items ({totalItemsCount}):</span>
-              <span className="font-medium text-slate-900">
-                {formatCurrency(subtotalPaise)}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between text-slate-600">
-              <span>Postage & Packing:</span>
-              <span className="font-medium text-slate-900">
-                {shippingPaise === 0 ? (
-                  <span className="text-emerald-700 font-bold">FREE</span>
-                ) : (
-                  formatCurrency(shippingPaise)
-                )}
-              </span>
-            </div>
-
-            <div className="pt-2 border-t border-slate-200 flex items-baseline justify-between text-sm">
-              <span className="font-bold text-slate-900">Order Total:</span>
-              <span className="text-xl font-black text-amber-700">
-                {formatCurrency(totalAmountPaise)}
-              </span>
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-slate-200 space-y-2">
-            <h4 className="text-xs font-bold text-slate-700">
-              Reviewing Items
-            </h4>
-
-            <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1">
-              {cartItems.map((item) => (
-                <div
-                  key={item.product._id}
-                  className="flex items-center gap-2.5 text-xs"
-                >
-                  <img
-                    src={item.product.imageUrl}
-                    alt={item.product.name}
-                    className="w-10 h-10 rounded object-contain border border-slate-200 shrink-0 p-0.5"
-                  />
-
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-slate-800 truncate">
-                      {item.product.name}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Qty: {item.quantity}
-                    </p>
-                  </div>
-
-                  <span className="font-bold text-slate-900 shrink-0">
-                    {formatCurrency(item.product.pricePaise * item.quantity)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Server-side stock validation</span>
-          </div>
-        </div>
-      </div>
+  async function handleSubmit(event){
+    event.preventDefault();
+    if(submitting.current||!checkoutKey||(!previousAttempt&&!ready))return;
+    const delivery=validateDelivery(address);
+    if(!delivery.valid&&!retryPayload.current){
+      setErrors(delivery.errors);
+      document.getElementById('checkout-'+Object.keys(delivery.errors)[0])?.focus();
+      return;
+    }
+    const payload=retryPayload.current||checkoutPayload(cartItems,address,method);
+    if(!payload){setError('Review your cart and delivery details before continuing.');return;}
+    const key=checkoutKey;
+    const wasAttempted=previousAttempt;
+    const isCurrent=()=>active.current&&currentKey.current===key;
+    setError('');setLoading(true);submitting.current=true;
+    markCheckoutAttempt(localStorage,key);setAttempted(true);
+    const handleUncertain=()=>{
+      retryPayload.current=payload;setRetryLocked(true);
+      setError('We could not confirm your order. Retry the same order below or check your order history. Do not submit a different order until you know the result.');
+    };
+    try{
+      const response=await orderService.createOrder(payload,key);
+      if(!isCurrent())return;
+      if(response.success&&response.order?._id){
+        succeeded.current=true;
+        forgetCheckoutAttempt(localStorage,key);
+        clearCart();
+        navigate('/orders/'+response.order._id,{replace:true});
+      }else handleUncertain();
+    }catch(err){
+      if(!isCurrent())return;
+      if(!err.status||err.status>=500||err.status===408||err.status===429)handleUncertain();
+      else{
+        // Only reset a first attempt when the server definitively rejected it.
+        const rejectedStock=err.status===409&&err.message==='An item is unavailable or has insufficient stock. Please refresh your cart.';
+        if(!wasAttempted&&([400,401,403,422].includes(err.status)||rejectedStock)){
+          forgetCheckoutAttempt(localStorage,key);setAttempted(false);
+        }
+        setError(rejectedStock?err.message:err.status===409?'The order could not be confirmed with these details. Check your order history before changing the cart or retrying.':err.message||'Could not place the order. Please try again.');
+        check.refresh();
+      }
+    }finally{
+      submitting.current=false;
+      if(isCurrent())setLoading(false);
+    }
+  }
+  if(!cartItems.length)return null;
+  const demo=method.startsWith('demo-');
+  const action=previousAttempt?'Retry same order':method==='cod'?'Place COD order':demo?'Create demo order':'Place order & continue to Razorpay';
+  return <div className="ss-purchase-page ss-checkout-page">
+    <nav className="ss-purchase-crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><ChevronRight size={15}/><Link to="/cart">Cart</Link><ChevronRight size={15}/><span aria-current="page">Checkout</span></nav>
+    <div className="ss-purchase-page-heading"><div><h1>Checkout</h1><p>Confirm your delivery details, payment method and order total.</p></div><Link to="/cart" className="ss-purchase-text-button"><ArrowLeft size={17}/> Back to cart</Link></div>
+    {previousAttempt&&<div className="ss-purchase-attempt"><AlertCircle size={20}/><div><strong>Retrying an existing checkout</strong><p>{retryLocked?'The delivery and payment details are locked to the previous request.':'Use the same delivery details and payment method as your original attempt.'} Check your orders if you are unsure whether it went through.</p><Link to="/orders" className="ss-purchase-text-button">View my orders <ArrowRight size={15}/></Link></div></div>}
+    <div className="ss-purchase-layout">
+      <form id="checkout-form" className="ss-checkout-form" noValidate onSubmit={handleSubmit}>
+        <section className="ss-purchase-panel" aria-labelledby="delivery-title">
+          <div className="ss-checkout-section-title"><MapPin size={23}/><div><h2 id="delivery-title">Delivery address</h2><p>Where should we send your order?</p></div></div>
+          <fieldset className="ss-checkout-fields" disabled={loading||retryLocked}>
+            <legend className="sr-only">Delivery information</legend>
+            {fields.map(({name,label,wide,...props})=><Field key={name} id={'checkout-'+name} label={label} className={wide?'ss-checkout-field-wide':''} required value={address[name]} onChange={e=>change(name,e.target.value)} error={errors[name]} {...props}/>)}
+          </fieldset>
+        </section>
+        <section className="ss-purchase-panel" aria-labelledby="payment-title">
+          <div className="ss-checkout-section-title"><Wallet size={23}/><div><h2 id="payment-title">Payment method</h2><p>Choose how you want to pay.</p></div></div>
+          <fieldset className="ss-checkout-payment" disabled={loading||retryLocked}>
+            <legend className="sr-only">Payment method</legend>
+            {paymentOptions.map(({value,title,description,icon:Icon,demo:isDemo},index)=><React.Fragment key={value}>
+              {index===2&&<p className="ss-checkout-demo-title">Simulated payment options</p>}
+              <label className={`ss-checkout-option ${method===value?'ss-checkout-option--selected':''}`}>
+                <input type="radio" name="paymentMethod" value={value} checked={method===value} onChange={()=>setMethod(value)}/>
+                <Icon size={22} aria-hidden="true"/><span><strong>{title}</strong><small>{description}</small>{isDemo&&<small className="ss-checkout-demo-label">No money charged</small>}</span>
+              </label>
+            </React.Fragment>)}
+          </fieldset>
+          {demo&&<div role="status" className="ss-purchase-attempt ss-checkout-demo-warning"><AlertCircle size={18}/><p>Simulation only. No money is charged, and your order will not be marked as paid.</p></div>}
+        </section>
+      </form>
+      <PurchaseSummary cart={cart} check={check} reviewing>
+        <QuoteStatus check={check}/>
+        {!ready&&!previousAttempt&&check.status==='ready'&&<p className="ss-purchase-summary-note">Return to your cart to resolve availability issues.</p>}
+        {error&&<div className="ss-purchase-submit-error" role="alert"><AlertCircle size={19}/><span>{error}</span></div>}
+        <button type="submit" form="checkout-form" disabled={loading||(!previousAttempt&&!ready)||!checkoutKey} className="ss-button ss-button--primary ss-purchase-cta">{loading?<><Loader2 size={19} className="animate-spin"/> Placing order…</>:<><Lock size={17}/>{action}</>}</button>
+        <p className="ss-purchase-summary-note">By placing your order, you agree to ShopSphere's privacy notice and conditions of use.</p>
+      </PurchaseSummary>
     </div>
-  );
+  </div>;
 }

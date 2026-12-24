@@ -1,4 +1,5 @@
 import { mergeKit } from '../utils/kit';
+import { applyCartQuantity } from '../utils/cartCheckout';
 import { useOptionalRecommendations } from './RecommendationContext';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
@@ -111,31 +112,22 @@ export const CartProvider = ({ children }) => {
   /**
    * Update quantity of an item in the cart
    */
-  const updateQuantity = (productId, newQuantity) => {
+  const updateQuantity = (productId, newQuantity, liveProduct) => {
     if (newQuantity <= 0) {
       removeFromCart(productId);
       return;
     }
-
-    setCartItems((prevItems) =>
-      prevItems.map((item) => {
-        if (item.product._id === productId) {
-          const clampedQty = Math.min(newQuantity, item.product.stock);
-          return { ...item, quantity: clampedQty };
-        }
-        return item;
-      })
-    );
+    setCartItems((prevItems) => applyCartQuantity(prevItems, productId, newQuantity, liveProduct));
   };
 
   /**
    * Remove an item from the cart
    */
-  const removeFromCart = (productId) => {
+  const removeFromCart = (productId, { track = true } = {}) => {
     setCartItems((prevItems) =>
       prevItems.filter((item) => item.product._id !== productId)
     );
-    if (recommendations?.trackEvent && productId) {
+    if (track && recommendations?.trackEvent && productId) {
       recommendations.trackEvent({ eventType: 'remove_from_cart', productId });
     }
   };

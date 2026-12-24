@@ -5,8 +5,8 @@ export const orderService = {
    * Validate cart items against live database prices and stock
    * @param {Array<{ productId: string, quantity: number }>} items
    */
-  async validateCart(items) {
-    const response = await api.post('/orders/validate-cart', { items });
+  async validateCart(items, { signal } = {}) {
+    const response = await api.post('/orders/validate-cart', { items }, { signal });
     return response.data;
   },
 

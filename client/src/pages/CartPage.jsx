@@ -1,290 +1,100 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { formatCurrency } from '../utils/formatters';
+import { buildCartExclusionIds } from '../utils/recommendationHelpers';
+import { checkoutWasAttempted, forgetCheckoutAttempt, reviewCartLine } from '../utils/cartCheckout';
+import useCartQuote from '../hooks/useCartQuote';
+import PurchaseSummary,{PurchaseImage,QuoteStatus} from '../components/PurchaseSummary';
 import RecommendationSection from '../components/RecommendationSection';
 import recommendationService from '../services/recommendationService';
 import { useRecommendations } from '../context/RecommendationContext';
-import { buildCartExclusionIds } from '../utils/recommendationHelpers';
-import {
-  ShoppingBag,
-  Trash2,
-  Plus,
-  Minus,
-  ArrowRight,
-  CheckCircle2,
-  Truck,
-  ShieldCheck,
-} from 'lucide-react';
+import { ShoppingBag, Trash2, Plus, Minus, ArrowRight, ArrowLeft, AlertCircle, ChevronRight, Layers } from 'lucide-react';
 
 export default function CartPage() {
-  const {
-    cartItems,
-    totalItemsCount,
-    subtotalPaise,
-    shippingPaise,
-    totalAmountPaise,
-    updateQuantity,
-    removeFromCart,
-    clearCart,
-  } = useCart();
-
-  const navigate = useNavigate();
-  const { revision, getActorContext } = useRecommendations();
-  const [suggestedItems, setSuggestedItems] = useState([]);
-  const [recLoading, setRecLoading] = useState(false);
-  const exclusionKey = buildCartExclusionIds(cartItems).join(',');
-
-  useEffect(() => {
-    if (cartItems.length === 0) {
-      setSuggestedItems([]);
-      return;
-    }
-    let cancelled = false;
+  const cart=useCart();
+  const {cartItems,checkoutKey,totalItemsCount,updateQuantity,removeFromCart,clearCart}=cart;
+  const check=useCartQuote(cartItems);
+  const {quote,status}=check;
+  const attempted=checkoutWasAttempted(localStorage,checkoutKey);
+  const {revision,getActorContext}=useRecommendations();
+  const [suggestedItems,setSuggestedItems]=useState([]);
+  const [recLoading,setRecLoading]=useState(false);
+  const exclusionKey=buildCartExclusionIds(cartItems).join(',');
+  const dialog=useRef(null);
+  const clearTrigger=useRef(null);
+  useEffect(()=>{window.scrollTo({top:0,behavior:'instant'});},[]);
+  useEffect(()=>{
+    if (!cartItems.length) {setSuggestedItems([]);setRecLoading(false);return;}
+    let cancelled=false;
     setRecLoading(true);
-    const exclude = exclusionKey ? exclusionKey.split(',') : [];
-    recommendationService
-      .getPersonalized({ limit: 4, exclude, context: 'cart', actor: getActorContext() })
-      .then((res) => {
-        if (!cancelled) setSuggestedItems(res?.items || []);
-      })
-      .catch(() => {
-        if (!cancelled) setSuggestedItems([]);
-      })
-      .finally(() => {
-        if (!cancelled) setRecLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [cartItems.length, exclusionKey, revision, getActorContext]);
+    recommendationService.getPersonalized({limit:4,exclude:exclusionKey?exclusionKey.split(','):[],context:'cart',actor:getActorContext()})
+      .then(res=>{if(!cancelled)setSuggestedItems(Array.isArray(res?.items)?res.items:[]);})
+      .catch(()=>{if(!cancelled)setSuggestedItems([]);})
+      .finally(()=>{if(!cancelled)setRecLoading(false);});
+    return ()=>{cancelled=true;};
+  },[cartItems.length,exclusionKey,revision,getActorContext]);
 
-  // Free shipping threshold: ₹999 (99900 paise)
-  const freeShippingThresholdPaise = 99900;
-  const qualifiesForFreeShipping = subtotalPaise >= freeShippingThresholdPaise;
-  const amountNeededForFreeShipping = Math.max(
-    0,
-    freeShippingThresholdPaise - subtotalPaise
-  );
-
-  if (cartItems.length === 0) {
-    return (
-      <div className="max-w-2xl mx-auto py-12 text-center bg-white rounded-lg border border-slate-200 p-8 shadow-sm space-y-4">
-        <div className="w-16 h-16 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
-          <ShoppingBag className="w-8 h-8" />
-        </div>
-        <h1 className="text-xl font-bold text-slate-900">Your ShopSphere Cart is empty</h1>
-        <p className="text-xs text-slate-500 max-w-sm mx-auto">
-          Your shopping cart is currently waiting for items. Check out today's top picks across electronics, audio, and wearables.
-        </p>
-        <div className="pt-2">
-          <Link
-            to="/products"
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm transition-colors"
-          >
-            <span>Continue Shopping</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="max-w-6xl mx-auto space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Cart Items List (8 cols on lg) */}
-        <div className="lg:col-span-8 bg-white rounded-lg border border-slate-200 p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-                Shopping Cart
-              </h1>
-              <p className="text-xs text-slate-500">
-                {totalItemsCount} {totalItemsCount === 1 ? 'item' : 'items'} in your cart
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={clearCart}
-              className="text-xs text-amber-800 hover:text-amber-900 font-medium hover:underline"
-            >
-              Deselect / Clear all items
-            </button>
-          </div>
-
-          {/* Cart Items Table / List */}
-          <div className="divide-y divide-slate-200">
-            {cartItems.map((item) => (
-              <div
-                key={item.product._id}
-                className="py-4 sm:py-5 flex flex-col sm:flex-row items-start gap-4"
-              >
-                {/* Product Image */}
-                <Link
-                  to={`/products/${item.product.slug || item.product._id}`}
-                  className="w-24 h-24 rounded-md bg-slate-50 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center p-2"
-                >
-                  <img
-                    src={item.product.imageUrl}
-                    alt={item.product.name}
-                    className="max-h-full max-w-full object-contain"
-                  />
-                </Link>
-
-                {/* Details & Actions */}
-                <div className="flex-1 space-y-2">
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                    <div>
-                      <Link
-                        to={`/products/${item.product.slug || item.product._id}`}
-                        className="text-sm font-semibold text-slate-900 hover:text-amber-700 transition-colors line-clamp-2 leading-snug"
-                      >
-                        {item.product.name}
-                      </Link>
-                      <span className="text-[11px] text-slate-500 block mt-0.5">
-                        Category: {item.product.category}
-                      </span>
-                    </div>
-
-                    <div className="text-right sm:ml-4 shrink-0">
-                      <span className="text-base font-bold text-slate-900 block">
-                        {formatCurrency(item.product.pricePaise * item.quantity)}
-                      </span>
-                      {item.quantity > 1 && (
-                        <span className="text-[11px] text-slate-500">
-                          ({formatCurrency(item.product.pricePaise)} each)
-                        </span>
-                      )}
-                    </div>
+  const clear = ()=>{
+    dialog.current?.close();
+    forgetCheckoutAttempt(localStorage,checkoutKey);
+    clearCart();
+  };
+  const canContinue = attempted || (status === 'ready' && quote.valid) || status === 'error';
+  return <div className="ss-purchase-page">
+    <nav className="ss-purchase-crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><ChevronRight size={15}/><Link to="/products">Shop</Link><ChevronRight size={15}/><span aria-current="page">Cart</span></nav>
+    <div className="ss-purchase-page-heading">
+      <div><h1>Shopping cart</h1><p>{totalItemsCount} {totalItemsCount === 1 ? 'item' : 'items'} in your cart</p></div>
+      <Link to="/products" className="ss-purchase-text-button"><ArrowLeft size={17}/> Continue shopping</Link>
+    </div>
+    {!cartItems.length ? <section className="ss-purchase-empty">
+      <div className="ss-purchase-empty-icon"><ShoppingBag size={39}/></div>
+      <h2>Your cart is empty</h2><p>Find products for your next upgrade or build a kit around your budget.</p>
+      <div><Link to="/products" className="ss-button ss-button--primary">Explore products <ArrowRight size={18}/></Link><Link to="/kit" className="ss-button ss-button--secondary"><Layers size={18}/> Build a kit</Link></div>
+    </section> : <>
+      {attempted && <div className="ss-purchase-attempt"><AlertCircle size={19}/><div><strong>Previous checkout attempt</strong><p>If you already submitted this cart, verify your order history before editing or clearing it. To retry, use the same delivery details and payment method.</p><Link to="/orders" className="ss-purchase-text-button">View my orders <ArrowRight size={15}/></Link></div></div>}
+      <div className="ss-purchase-layout">
+        <section className="ss-purchase-panel ss-cart-lines" aria-label="Cart items">
+          <div className="ss-purchase-panel-title"><h2>Your items</h2><button ref={clearTrigger} type="button" className="ss-purchase-text-button ss-purchase-danger" onClick={()=>dialog.current?.showModal()}><Trash2 size={16}/> Clear cart</button></div>
+          <QuoteStatus check={check}/>
+          {cartItems.map(item=>{
+            const {product,quantity}=item;
+            const line=reviewCartLine(item,quote);
+            const url=`/products/${product.slug||product._id}`;
+            const stockText=line.missing?'No longer available':line.stockConfirmed?line.stock===0?'Out of stock':line.insufficient?`Only ${line.stock} available — adjust quantity`:quantity===line.stock?`All ${line.stock} available selected`:line.stock<=5?`Only ${line.stock} available`:'In stock':status==='loading'?'Checking availability…':'Availability unverified';
+            return <article className="ss-cart-line" key={product._id}>
+              <Link className="ss-cart-image-link" to={url} aria-label={`View ${product.name}`}><PurchaseImage product={product}/></Link>
+              <div className="ss-cart-line-body">
+                <div className="ss-cart-line-head">
+                  <div><p className="ss-cart-category">{product.category}</p><Link to={url} className="ss-cart-name">{product.name}</Link></div>
+                  <div className="ss-cart-line-price"><strong>{line.lineTotalPaise === null?'Unavailable':formatCurrency(line.lineTotalPaise)}</strong>{!line.missing&&<small>{formatCurrency(line.pricePaise)} each</small>}</div>
+                </div>
+                <div className={`ss-cart-stock ${line.missing||line.insufficient||line.stockConfirmed&&line.stock===0?'ss-cart-stock--error':line.stockConfirmed?'ss-cart-stock--verified':''}`}><i/>{stockText}</div>
+                {line.priceChanged && <p className="ss-cart-price-change">Price updated from {formatCurrency(product.pricePaise)} to {formatCurrency(line.pricePaise)}.</p>}
+                <div className="ss-cart-controls">
+                  <div className="ss-purchase-stepper" role="group" aria-label={`Quantity for ${product.name}`}>
+                    <button type="button" disabled={quantity<=1} aria-label={`Decrease quantity: ${product.name}`} onClick={()=>updateQuantity(product._id,quantity-1,line.live)}><Minus size={18}/></button>
+                    <output aria-live="polite" aria-label={`Quantity: ${product.name}`}>{quantity}</output>
+                    <button type="button" disabled={!line.canIncrease||line.missing} aria-label={`Increase quantity: ${product.name}`} onClick={()=>updateQuantity(product._id,quantity+1,line.live)}><Plus size={18}/></button>
                   </div>
-
-                  {/* Stock status indicator */}
-                  <span className="text-xs font-medium text-emerald-700 block">
-                    In Stock
-                  </span>
-
-                  {/* Controls: Quantity & Delete */}
-                  <div className="flex items-center gap-4 pt-1 text-xs">
-                    <div className="flex items-center border border-slate-300 rounded-md bg-slate-50">
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(item.product._id, item.quantity - 1)}
-                        className="w-7 h-7 flex items-center justify-center text-slate-600 hover:bg-slate-200 rounded-l-md transition-colors"
-                        title="Decrease quantity"
-                      >
-                        <Minus className="w-3 h-3" />
-                      </button>
-                      <span className="w-8 text-center font-bold text-slate-900">
-                        {item.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(item.product._id, item.quantity + 1)}
-                        disabled={item.quantity >= item.product.stock}
-                        className="w-7 h-7 flex items-center justify-center text-slate-600 hover:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed rounded-r-md transition-colors"
-                        title="Increase quantity"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
-                    </div>
-
-                    <span className="text-slate-300">|</span>
-
-                    <button
-                      type="button"
-                      onClick={() => removeFromCart(item.product._id)}
-                      className="text-amber-800 hover:text-amber-900 hover:underline flex items-center gap-1 font-medium"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Delete</span>
-                    </button>
-                  </div>
+                  {line.insufficient && line.stock>0 && <button type="button" className="ss-purchase-text-button" onClick={()=>updateQuantity(product._id,line.stock,line.live)}>Set to {line.stock}</button>}
+                  <button type="button" className="ss-purchase-text-button ss-purchase-danger" aria-label={`Remove ${product.name}`} onClick={()=>removeFromCart(product._id,{track:!line.missing})}><Trash2 size={16}/> Remove</button>
                 </div>
               </div>
-            ))}
-          </div>
-
-          {/* Subtotal line below cart */}
-          <div className="pt-4 border-t border-slate-200 text-right">
-            <span className="text-sm sm:text-base text-slate-800">
-              Subtotal ({totalItemsCount} {totalItemsCount === 1 ? 'item' : 'items'}):{' '}
-              <strong className="text-lg font-bold text-slate-950">
-                {formatCurrency(subtotalPaise)}
-              </strong>
-            </span>
-          </div>
-        </div>
-
-        {/* Right Column: Order Summary / Checkout Box (4 cols on lg) */}
-        <div className="lg:col-span-4 bg-white rounded-lg border border-slate-200 p-5 shadow-sm space-y-4">
-          {/* Free Delivery Banner */}
-          <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
-            <div className="flex items-center gap-1.5 font-bold text-slate-900">
-              <Truck className="w-4 h-4 text-emerald-600" />
-              <span className="text-emerald-700">Your order qualifies for FREE Delivery.</span>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Test pricing active: ₹1.00 per product with zero additional charges.
-            </p>
-          </div>
-
-          {/* Subtotal & Calculations */}
-          <div className="space-y-2 text-xs text-slate-700">
-            <div className="flex items-center justify-between">
-              <span>Items Total ({totalItemsCount} items):</span>
-              <span className="font-semibold text-slate-900">{formatCurrency(subtotalPaise)}</span>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <span>Delivery Charges:</span>
-              <span className="font-semibold text-slate-900">
-                {shippingPaise === 0 ? (
-                  <span className="text-emerald-700 font-bold">FREE</span>
-                ) : (
-                  formatCurrency(shippingPaise)
-                )}
-              </span>
-            </div>
-
-            <div className="pt-2 border-t border-slate-200 flex items-baseline justify-between text-sm">
-              <span className="font-bold text-slate-900">Order Total:</span>
-              <span className="text-xl font-black text-slate-900">
-                {formatCurrency(totalAmountPaise)}
-              </span>
-            </div>
-          </div>
-
-          {/* Proceed to Buy Button */}
-          <button
-            type="button"
-            onClick={() => navigate('/checkout')}
-            className="w-full py-2.5 px-4 rounded-full text-xs font-bold bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 shadow-sm transition-all active:scale-[0.99] flex items-center justify-center gap-1.5"
-          >
-            <span>Proceed to Buy</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-
-          {/* Trust Guarantee */}
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Safe and Secure Checkout</span>
-          </div>
-        </div>
+            </article>;
+          })}
+        </section>
+        <PurchaseSummary cart={cart} check={check}>
+          {canContinue ? <Link to="/checkout" className="ss-button ss-button--primary ss-purchase-cta">{attempted?'Review or retry checkout':'Proceed to checkout'} <ArrowRight size={19}/></Link> :
+            <button type="button" disabled className="ss-button ss-button--primary ss-purchase-cta">{status==='loading'?'Checking cart…':'Resolve cart issues'}</button>}
+          {status==='error'&&!attempted&&<p className="ss-purchase-summary-note">Availability will be checked again on the checkout page.</p>}
+        </PurchaseSummary>
       </div>
-
-      {/* Compact You May Also Like */}
-      <div className="pt-4">
-        <RecommendationSection
-          id="cart-you-may-like"
-          title="You May Also Like"
-          subtitle="Complementary in-stock items tailored without affecting your checkout"
-          items={suggestedItems}
-          loading={recLoading}
-          skeletonCount={4}
-          compact
-        />
-      </div>
-    </div>
-  );
+      <RecommendationSection id="cart-you-may-like" title="You may also like" subtitle="Complementary picks outside your cart" items={suggestedItems} loading={recLoading} skeletonCount={4} editorial/>
+      <dialog ref={dialog} className="ss-purchase-dialog" aria-labelledby="clear-cart-title" onClose={()=>clearTrigger.current?.focus()} onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close();}}>
+        <div><h2 id="clear-cart-title">Clear your cart?</h2><p>All {totalItemsCount} items will be removed.{attempted?' Check your orders first: clearing the cart discards the existing checkout reference.':''}</p>
+        <div className="ss-purchase-dialog-actions"><button type="button" className="ss-button ss-button--secondary" autoFocus onClick={()=>dialog.current?.close()}>Keep items</button><button type="button" className="ss-button ss-button--danger" onClick={clear}>Clear cart</button></div></div>
+      </dialog>
+    </>}
+  </div>;
 }

@@ -3,6 +3,7 @@
 @import './design/storefront.css';
 @import './design/catalog.css';
 @import './design/product-details.css';
+@import './design/purchase.css';
 
 @tailwind base;
 @tailwind components;

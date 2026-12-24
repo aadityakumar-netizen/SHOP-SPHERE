@@ -30,3 +30,9 @@ Run `npm test` in client and `npm run build` for the client build. Backend integ
 - Quantity controls account for stock already represented in the cart and retain the ten-per-add selection limit. Cart feedback and Buy now retain the current cart/checkout semantics; server checkout remains authoritative for price, stock and order creation.
 - Product navigation resets state and cancels outdated product requests. Product not found and retryable network errors are distinct, and a failed recommendation section cannot block purchasing. Existing view/cart recommendation tracking and provenance labels remain.
 - Actual category, brand and optional attributes are displayed when present. Scoped details styling does not alter checkout, other page layouts, deployment protection, proxy configuration or backend data.
+
+### Phase 6 — Cart & checkout
+- Shared purchase surfaces: verified quote status, image fallback, item list, totals, responsive order summary, and checkout fields/selection cards.
+- Cart quote is tied to the requested IDs and quantities; stale responses are ignored. Prices remain in integer paise. Missing items prevent a complete quote; saved details are explicitly estimates until validated.
+- Delivery details are validated locally and on the backend. Payment methods keep the existing COD, Razorpay test and simulated payment flows. No card details are collected.
+- An uncertain create-order response retains the existing checkout reference (no shipping details stored), and retries the same request rather than creating a new reference. Order creation remains authoritative for final price and inventory.

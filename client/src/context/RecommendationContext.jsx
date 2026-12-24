@@ -113,7 +113,7 @@ export function RecommendationProvider({ children }) {
   }, [isAuthenticated, activeUserId, authLoading, guestOptOut]);
 
   const ensureGuestToken = useCallback(async () => {
-    if (isAuthenticated || guestOptOut) return null;
+    if (authLoading || isAuthenticated || guestOptOut) return null;
     if (guestToken) return guestToken;
     if (guestSessionPromiseRef.current) return guestSessionPromiseRef.current;
 
@@ -139,7 +139,7 @@ export function RecommendationProvider({ children }) {
       });
 
     return guestSessionPromiseRef.current;
-  }, [isAuthenticated, guestOptOut, guestToken]);
+  }, [authLoading, isAuthenticated, guestOptOut, guestToken]);
 
   const getActorContext = useCallback(
     (tokenOverride) => ({
@@ -153,6 +153,7 @@ export function RecommendationProvider({ children }) {
   const trackEvent = useCallback(
     async (payload) => {
       try {
+        if (authLoading) return { recorded: false, reason: 'auth_loading' };
         if (!personalizationEnabled) return { recorded: false, reason: 'disabled' };
         if (!payload?.eventType) return { recorded: false };
 
@@ -191,6 +192,7 @@ export function RecommendationProvider({ children }) {
       }
     },
     [
+      authLoading,
       personalizationEnabled,
       activeUserId,
       isAuthenticated,
