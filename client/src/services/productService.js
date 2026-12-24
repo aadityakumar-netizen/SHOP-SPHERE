@@ -42,8 +42,8 @@ export const productService = {
    * Fetch single product by ID or slug
    * @param {string} idOrSlug - MongoDB ObjectId or product slug
    */
-  async getProductById(idOrSlug) {
-    const response = await catalogGet(`/products/${idOrSlug}`);
+  async getProductById(idOrSlug, options = {}) {
+    const response = await catalogGet(`/products/${encodeURIComponent(idOrSlug)}`, {}, options);
     return response.data;
   },
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import productService from '../services/productService';
 import { useCart } from '../context/CartContext';
@@ -7,379 +7,229 @@ import RecommendationSection from '../components/RecommendationSection';
 import recommendationService from '../services/recommendationService';
 import { useRecommendations } from '../context/RecommendationContext';
 import { getFbtMeta } from '../utils/recommendationHelpers';
+import { getPurchaseState, productFacts, productLoadFailure } from '../utils/productDetails';
 import {
-  Star,
-  ShieldCheck,
-  Truck,
-  RotateCcw,
-  ArrowLeft,
-  Check,
-  ShoppingCart,
-  Zap,
-  AlertCircle,
-  Lock,
+  AlertCircle, ArrowLeft, ArrowRight, Check, ChevronRight, ImageOff, Maximize2, Minus, Plus,
+  RefreshCw, Share2, ShoppingBag, ShoppingCart, Star, Truck, X, Lock,
 } from 'lucide-react';
 
-export default function ProductDetailsPage() {
-  const { id } = useParams();
-  const navigate = useNavigate();
+const EMPTY_FBT = { items: [], basis: 'none' };
 
-  const { addToCart } = useCart();
+function ProductImage({ product }) {
+  const [failed, setFailed] = useState(false);
+  const dialog = useRef(null);
+  const trigger = useRef(null);
+  const close = () => dialog.current?.close();
+  const imageAvailable = Boolean(product.imageUrl && !failed);
+  return (
+    <div className="ss-detail-gallery">
+      <div className="ss-detail-media">
+        {imageAvailable ? <>
+          <img src={product.imageUrl} alt={product.name} onError={() => setFailed(true)} />
+          <button ref={trigger} type="button" className="ss-detail-expand" aria-label="Enlarge product image" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+            <Maximize2 size={19} aria-hidden="true" /><span>Enlarge</span>
+          </button>
+        </> : <div className="ss-detail-image-empty"><ImageOff size={40} /><span>Product image unavailable</span></div>}
+      </div>
+      <dialog ref={dialog} className="ss-detail-image-dialog" aria-label={`Image of ${product.name}`} onClose={() => trigger.current?.focus()} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+        <div className="ss-detail-dialog-inner">
+          <div className="ss-detail-dialog-header"><strong>{product.name}</strong><button type="button" className="ss-detail-icon-button" aria-label="Close image" onClick={close} autoFocus><X size={23}/></button></div>
+          {imageAvailable ? <img src={product.imageUrl} alt={product.name} onError={() => setFailed(true)}/> : <div className="ss-detail-image-empty"><ImageOff size={40}/><span>Product image unavailable</span></div>}
+        </div>
+      </dialog>
+    </div>
+  );
+}
+
+function ProductShare() {
+  const [status, setStatus] = useState('');
+  const [manual, setManual] = useState(false);
+  const input = useRef(null);
+  const link = `${window.location.origin}${window.location.pathname}`;
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(link);
+      setStatus('Link copied'); setManual(false);
+    } catch {
+      setManual(true); setStatus('Select and copy the link below.');
+    }
+  };
+  useEffect(() => { if (manual) { input.current?.focus(); input.current?.select(); } }, [manual]);
+  return <div className="ss-detail-share">
+    <button type="button" className="ss-detail-text-action" onClick={copy}><Share2 size={17} aria-hidden="true"/> Share product</button>
+    {manual && <input ref={input} aria-label="Product link" className="ss-input" value={link} readOnly/>}
+    <span className="ss-detail-share-status" role="status">{status}</span>
+  </div>;
+}
+
+function DetailSkeleton() {
+  return <div role="status" aria-label="Loading product" className="ss-detail-page animate-pulse">
+    <div className="h-5 w-40 rounded bg-slate-200"/>
+    <div className="ss-detail-hero">
+      <div className="ss-detail-skeleton-image rounded-2xl bg-slate-200"/>
+      <div className="rounded-2xl bg-white p-6 space-y-5">
+        <div className="h-4 bg-slate-200 rounded w-28"/><div className="h-10 bg-slate-200 rounded"/>
+        <div className="h-5 bg-slate-200 rounded w-36"/><div className="h-9 bg-slate-200 rounded w-32"/>
+        <div className="h-48 bg-slate-100 rounded-xl"/><div className="h-12 bg-slate-200 rounded-xl"/>
+      </div>
+    </div>
+  </div>;
+}
+
+function ProductContent({ id }) {
+  const navigate = useNavigate();
+  const { addToCart, cartItems } = useCart();
+  const { trackEvent } = useRecommendations();
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [quantity, setQuantity] = useState(1);
-  const [addedToast, setAddedToast] = useState(false);
-  const { trackEvent } = useRecommendations();
+  const [retry, setRetry] = useState(0);
+  const [requested, setRequested] = useState(1);
+  const [notice, setNotice] = useState(null);
   const [similarItems, setSimilarItems] = useState([]);
-  const [fbt, setFbt] = useState({ items: [], basis: 'none' });
+  const [fbt, setFbt] = useState(EMPTY_FBT);
   const [recLoading, setRecLoading] = useState(false);
+  const [recError, setRecError] = useState(false);
+  const [recRetry, setRecRetry] = useState(0);
+  const pending = useRef(false);
+  const purchase = getPurchaseState(product, cartItems, requested);
+  useEffect(() => { window.scrollTo({ top:0, behavior: 'instant' }); }, []);
+  useEffect(() => { pending.current = false; }, [purchase.inCart]);
+  useEffect(() => { setRequested(q => purchase.maxQuantity ? Math.max(1, Math.min(q,purchase.maxQuantity)) : 1); }, [purchase.maxQuantity]);
 
   useEffect(() => {
-    async function fetchProduct() {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await productService.getProductById(id);
-        if (data.product) {
-          setProduct(data.product);
-        } else {
-          setError('Product not found');
-        }
-      } catch (err) {
-        setError(err.message || 'Failed to load product details');
-      } finally {
-        setLoading(false);
-      }
-    }
+    let current = true;
+    const controller = new AbortController();
+    setLoading(true); setError(null); setProduct(null);
+    productService.getProductById(id, { signal: controller.signal })
+      .then(data => {
+        if (!current) return;
+        if (data?.product?._id) setProduct(data.product);
+        else setError({ missing: true, message: 'This product is no longer available or the link is incorrect.' });
+      })
+      .catch(err => { if (current && !controller.signal.aborted) setError(productLoadFailure(err)); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; controller.abort(); };
+  }, [id, retry]);
 
-    fetchProduct();
-  }, [id]);
-
+  // Keep the actor-aware provider's tracking/deduplication semantics.
+  useEffect(() => { if (product?._id) trackEvent({ eventType: 'view', productId: product._id }); }, [product?._id, trackEvent]);
   useEffect(() => {
     if (!product?._id) return;
-    let cancelled = false;
-    trackEvent({ eventType: 'view', productId: product._id });
-    setRecLoading(true);
-    Promise.all([
+    let current = true;
+    setRecLoading(true); setRecError(false);
+    Promise.allSettled([
       recommendationService.getSimilar(product._id, { limit: 4 }),
       recommendationService.getFrequentlyBoughtTogether(product._id, { limit: 4 }),
-    ])
-      .then(([simRes, fbtRes]) => {
-        if (!cancelled) {
-          setSimilarItems(simRes?.items || []);
-          setFbt({ items: fbtRes?.items || [], basis: fbtRes?.basis || 'none' });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setSimilarItems([]);
-          setFbt({ items: [], basis: 'none' });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setRecLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [product?._id, trackEvent]);
+    ]).then(([similar, together]) => {
+      if (!current) return;
+      setSimilarItems(similar.status === 'fulfilled' && Array.isArray(similar.value?.items) ? similar.value.items : []);
+      setFbt(together.status === 'fulfilled' && Array.isArray(together.value?.items) ? { items: together.value.items, basis: together.value.basis || 'none' } : EMPTY_FBT);
+      setRecError(similar.status === 'rejected' || together.status === 'rejected');
+      setRecLoading(false);
+    });
+    return () => { current = false; };
+  }, [product?._id, recRetry]);
 
-  const handleAddToCart = () => {
-    if (!product || product.stock === 0) return;
-    addToCart(product, quantity);
-    setAddedToast(true);
-    setTimeout(() => {
-      setAddedToast(false);
-    }, 2000);
+  const add = buyNow => {
+    if (pending.current || !product || !purchase.canPurchase) return;
+    pending.current = true;
+    const amount = purchase.quantity;
+    const result = addToCart(product, amount);
+    if (!result?.success) {
+      pending.current = false;
+      setNotice({ error:true, text:result?.message || 'Could not add this product. Try again.' });
+      return;
+    }
+    setNotice({ error:false, text:`${amount} ${amount === 1 ? 'item' : 'items'} added to your cart.` });
+    setRequested(1);
+    if (buyNow) navigate('/checkout');
   };
+  const changeQuantity = delta => { setRequested(purchase.quantity + delta); setNotice(null); };
 
-  const handleBuyNow = () => {
-    if (!product || product.stock === 0) return;
-    addToCart(product, quantity);
-    navigate('/checkout');
-  };
-
-  if (loading) {
-    return (
-      <div className="py-8 max-w-6xl mx-auto space-y-6 animate-pulse">
-        <div className="h-4 bg-slate-200 rounded w-1/4"></div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          <div className="aspect-square bg-slate-200 rounded-lg"></div>
-          <div className="space-y-4">
-            <div className="h-6 bg-slate-200 rounded w-3/4"></div>
-            <div className="h-4 bg-slate-200 rounded w-1/3"></div>
-            <div className="h-8 bg-slate-200 rounded w-1/2"></div>
-            <div className="h-20 bg-slate-200 rounded"></div>
-          </div>
-          <div className="h-64 bg-slate-200 rounded-lg"></div>
-        </div>
+  if (loading) return <DetailSkeleton/>;
+  if (error || !product) return (
+    <section className="ss-detail-state" role="alert">
+      <span className="ss-detail-state-icon"><AlertCircle size={30}/></span>
+      <h1>{error?.missing ? 'Product not found' : "We couldn't load this product"}</h1>
+      <p>{error?.message || 'Please try again.'}</p>
+      <div className="ss-detail-state-actions">
+        {!error?.missing && <button className="ss-button ss-button--primary" type="button" onClick={() => setRetry(n => n+1)}><RefreshCw size={17}/> Retry</button>}
+        <Link className="ss-button ss-button--secondary" to="/products"><ArrowLeft size={17}/> Browse products</Link>
       </div>
-    );
-  }
+    </section>
+  );
 
-  if (error || !product) {
-    return (
-      <div className="py-16 text-center max-w-md mx-auto bg-white rounded-lg border border-slate-200 p-8 shadow-sm">
-        <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
-          <AlertCircle className="w-6 h-6" />
-        </div>
-        <h2 className="text-lg font-bold text-slate-900 mb-1">Product Not Found</h2>
-        <p className="text-xs text-slate-500 mb-5">{error || 'This product does not exist or is currently unavailable.'}</p>
-        <Link
-          to="/products"
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-brand-700 hover:bg-brand-800 text-white transition-colors shadow-sm"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to Products
-        </Link>
-      </div>
-    );
-  }
-
-  const isOutOfStock = product.stock === 0;
-  const isLowStock = product.stock > 0 && product.stock <= 5;
-
+  const { stock, validPrice, inCart, remaining, maxQuantity, quantity, subtotal, canPurchase } = purchase;
+  const categoryLink = `/products?category=${encodeURIComponent(product.category)}`;
+  const facts = productFacts(product);
+  const showFacts = facts.length > 1 || (facts.length === 1 && facts[0][0] !== 'Category');
+  const reviewed = Number.isSafeInteger(product.numReviews) && product.numReviews > 0;
+  const rated = typeof product.rating === 'number' && Number.isFinite(product.rating) && product.rating > 0 && product.rating <= 5;
+  const fbtMeta = getFbtMeta(fbt.basis);
   return (
-    <div className="max-w-6xl mx-auto space-y-4">
-      {/* Breadcrumbs */}
-      <div className="flex items-center justify-between text-xs text-slate-500 pb-2 border-b border-slate-200">
-        <nav className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
-          <Link to="/" className="hover:text-amber-700 transition-colors">
-            Home
-          </Link>
-          <span>›</span>
-          <Link to="/products" className="hover:text-amber-700 transition-colors">
-            Catalogue
-          </Link>
-          <span>›</span>
-          <Link
-            to={`/products?category=${encodeURIComponent(product.category)}`}
-            className="hover:text-amber-700 transition-colors"
-          >
-            {product.category}
-          </Link>
-          <span>›</span>
-          <span className="text-slate-800 font-medium truncate max-w-[240px]">{product.name}</span>
-        </nav>
-
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900 font-medium"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back
-        </button>
-      </div>
-
-      {/* Main Grid: Image, Details, Buy Box */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 items-start pt-2">
-        {/* Left Column: Product Image (5 cols on lg) */}
-        <div className="lg:col-span-5 bg-white rounded-lg border border-slate-200 p-6 flex items-center justify-center shadow-sm">
-          <div className="aspect-square w-full max-w-md flex items-center justify-center overflow-hidden">
-            <img
-              src={product.imageUrl}
-              alt={product.name}
-              className="max-h-full max-w-full object-contain"
-            />
+    <div className="ss-detail-page">
+      <nav className="ss-detail-crumbs" aria-label="Breadcrumb">
+        <Link to="/">Home</Link><ChevronRight size={15}/><Link to="/products">Shop</Link><ChevronRight size={15}/>
+        <Link to={categoryLink}>{product.category}</Link><ChevronRight size={15}/><span aria-current="page">{product.name}</span>
+      </nav>
+      <div className="ss-detail-hero">
+        <ProductImage key={product._id+':'+product.imageUrl} product={product}/>
+        <section className="ss-detail-info" aria-labelledby="product-title">
+          <div className="ss-detail-meta"><Link className="ss-detail-category" to={categoryLink}>{product.category}</Link><ProductShare/></div>
+          {product.brand && <p className="ss-detail-brand">{product.brand}</p>}
+          <h1 id="product-title">{product.name}</h1>
+          <div className="ss-detail-rating">
+            {rated && reviewed ? <><Star className="ss-detail-star" fill="currentColor" size={19}/><strong>{product.rating.toFixed(1)}</strong><span>/ 5</span><span className="ss-detail-rating-count">{product.numReviews} {product.numReviews === 1 ? 'rating' : 'ratings'}</span></> : <span>{reviewed ? `${product.numReviews} ratings` : 'No customer ratings yet'}</span>}
           </div>
-        </div>
-
-        {/* Middle Column: Details & Description (4 cols on lg) */}
-        <div className="lg:col-span-4 space-y-4">
-          <div>
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">
-              {product.category}
-            </span>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
-              {product.name}
-            </h1>
+          <div className="ss-detail-price-row">
+            <div><p className="ss-detail-price">{validPrice ? formatCurrency(product.pricePaise) : 'Price unavailable'}</p>{validPrice && <p className="ss-detail-price-note">Per item · inclusive of taxes</p>}</div>
+            <span className={`ss-detail-stock ${stock === 0 ? 'ss-detail-stock--out' : stock <= 5 ? 'ss-detail-stock--low' : ''}`}><i/>{stock === 0 ? 'Out of stock' : stock <= 5 ? `Only ${stock} left` : 'In stock'}</span>
           </div>
-
-          {/* Rating */}
-          {typeof product.rating === 'number' && product.rating > 0 && (
-            <div className="flex items-center gap-2 pb-3 border-b border-slate-200 text-xs">
-              <div className="flex items-center text-amber-500">
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                <span className="ml-1 font-bold text-slate-800 text-sm">
-                  {product.rating.toFixed(1)}
-                </span>
+          <div className="ss-detail-purchase">
+            {maxQuantity > 0 ? <div className="ss-detail-quantity-row">
+              <div><label id="detail-qty-label">Quantity</label><p>{inCart ? `${inCart} already in cart · ${remaining} more available` : `${stock} available`}</p></div>
+              <div className="ss-detail-stepper" role="group" aria-labelledby="detail-qty-label">
+                <button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => changeQuantity(-1)}><Minus size={19}/></button>
+                <output aria-live="polite" aria-label="Selected quantity">{quantity}</output>
+                <button type="button" aria-label="Increase quantity" disabled={quantity >= maxQuantity} onClick={() => changeQuantity(1)}><Plus size={19}/></button>
               </div>
-              <span className="text-slate-300">|</span>
-              <span className="text-amber-700 font-medium">
-                {product.numReviews || 0} ratings
-              </span>
+            </div> : <div className="ss-detail-unavailable"><AlertCircle size={20}/><p>{!validPrice ? 'Pricing is temporarily unavailable.' : stock === 0 ? 'This item is currently unavailable.' : inCart > stock ? `Your cart contains ${inCart} items, but only ${stock} are available. Review your cart.` : `You already have all ${stock} available items in your cart.`}</p></div>}
+            {canPurchase && <div className="ss-detail-subtotal"><span>Selected subtotal</span><strong>{formatCurrency(subtotal)}</strong></div>}
+            <div className="ss-detail-actions">
+              <button type="button" disabled={!canPurchase} className="ss-button ss-button--primary ss-detail-add" onClick={() => add(false)}><ShoppingCart size={20}/>{stock === 0 ? 'Unavailable' : 'Add to cart'}</button>
+              <button type="button" disabled={!canPurchase} className="ss-button ss-button--secondary ss-detail-buy" onClick={() => add(true)}>Buy now <ArrowRight size={18}/></button>
             </div>
-          )}
-
-          {/* Price */}
-          <div className="space-y-1">
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-slate-900">
-                {formatCurrency(product.pricePaise)}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500">
-              Inclusive of all taxes. Free delivery on all orders during testing.
-            </p>
+            {inCart > 0 && <Link to="/cart" className="ss-detail-cart-link"><ShoppingBag size={17}/> View cart <ChevronRight size={17}/></Link>}
+            {notice && <div className={`ss-detail-notice ${notice.error ? 'ss-detail-notice--error' : ''}`} role={notice.error ? 'alert' : 'status'}>{notice.error ? <AlertCircle size={18}/> : <Check size={18}/>}<span>{notice.text}</span></div>}
+            <p className="ss-detail-checkout-note">Buy now adds this selection and opens checkout with your current cart. Price and availability are confirmed at checkout.</p>
           </div>
-
-          {/* Description / About */}
-          <div className="pt-3 border-t border-slate-200 space-y-2">
-            <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-              About this item
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-              {product.description}
-            </p>
+          <div className="ss-detail-benefits">
+            <div><Truck size={22}/><span><strong>Free delivery</strong><small>During test mode</small></span></div>
+            <div><Lock size={21}/><span><strong>Secure checkout</strong><small>Payment options at checkout</small></span></div>
           </div>
-
-          {/* Key Value Highlights */}
-          <div className="grid grid-cols-3 gap-2 pt-2 text-center text-[11px] text-slate-600">
-            <div className="p-2 rounded-md bg-slate-50 border border-slate-200 flex flex-col items-center gap-1">
-              <Truck className="w-4 h-4 text-slate-700" />
-              <span className="font-semibold text-slate-800">Fast Dispatch</span>
-            </div>
-            <div className="p-2 rounded-md bg-slate-50 border border-slate-200 flex flex-col items-center gap-1">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span className="font-semibold text-slate-800">100% Genuine</span>
-            </div>
-            <div className="p-2 rounded-md bg-slate-50 border border-slate-200 flex flex-col items-center gap-1">
-              <RotateCcw className="w-4 h-4 text-slate-700" />
-              <span className="font-semibold text-slate-800">7 Days Return</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Amazon-style Buy Box (3 cols on lg) */}
-        <div className="lg:col-span-3 bg-white rounded-lg border border-slate-200 p-5 space-y-4 shadow-sm">
-          {/* Price Header */}
-          <div className="space-y-1">
-            <span className="text-2xl font-black text-slate-900 block">
-              {formatCurrency(product.pricePaise)}
-            </span>
-            <p className="text-[11px] text-slate-500">
-              <span className="text-emerald-700 font-semibold">FREE Delivery</span> (Test Mode active)
-            </p>
-          </div>
-
-          {/* Availability */}
-          <div className="text-sm">
-            {isOutOfStock ? (
-              <span className="font-bold text-rose-600">Currently unavailable.</span>
-            ) : isLowStock ? (
-              <span className="font-bold text-amber-700">
-                Only {product.stock} left in stock - order soon.
-              </span>
-            ) : (
-              <span className="font-bold text-emerald-700">In stock.</span>
-            )}
-          </div>
-
-          {/* Quantity Selector */}
-          {!isOutOfStock && (
-            <div className="flex items-center gap-2 text-xs">
-              <label htmlFor="qty-select" className="font-medium text-slate-700">
-                Quantity:
-              </label>
-              <select
-                id="qty-select"
-                value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
-                className="bg-slate-50 border border-slate-300 text-xs font-semibold rounded-md px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-brand-700 cursor-pointer"
-              >
-                {Array.from({ length: Math.min(product.stock, 10) }, (_, i) => i + 1).map(
-                  (n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  )
-                )}
-              </select>
-            </div>
-          )}
-
-          {/* Action Buttons: Add to Cart & Buy Now */}
-          <div className="space-y-2 pt-2">
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              disabled={isOutOfStock}
-              className={`w-full py-2.5 px-4 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm ${
-                isOutOfStock
-                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
-                  : addedToast
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 active:scale-[0.99]'
-              }`}
-            >
-              {addedToast ? (
-                <>
-                  <Check className="w-4 h-4 text-white" />
-                  <span>Added to Cart</span>
-                </>
-              ) : (
-                <>
-                  <ShoppingCart className="w-4 h-4 text-slate-950" />
-                  <span>Add to Cart</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleBuyNow}
-              disabled={isOutOfStock}
-              className="w-full py-2.5 px-4 rounded-full text-xs font-bold bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 shadow-sm active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
-            >
-              <Zap className="w-4 h-4 text-slate-950" />
-              <span>Buy Now</span>
-            </button>
-          </div>
-
-          {/* Secure Transaction Guarantee */}
-          <div className="pt-2 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
-            <div className="flex items-center gap-2">
-              <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span>Secure transaction</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Dispatched from</span>
-              <span className="font-medium text-slate-700">ShopSphere</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Sold by</span>
-              <span className="font-medium text-slate-700">ShopSphere Retail</span>
-            </div>
-          </div>
-        </div>
+        </section>
       </div>
-
-      {/* Frequently Bought Together / Related Suggestions */}
-      <div className="pt-6">
-        <RecommendationSection
-          id="fbt-products"
-          title={getFbtMeta(fbt.basis).title}
-          subtitle={getFbtMeta(fbt.basis).subtitle}
-          badge={fbt.items.length > 0 ? getFbtMeta(fbt.basis).badge : null}
-          items={fbt.items}
-          loading={recLoading}
-          skeletonCount={4}
-          compact
-        />
-      </div>
-
-      {/* Similar Products */}
-      <div className="pt-4 pb-2">
-        <RecommendationSection
-          id="similar-products"
-          title="Similar Products"
-          subtitle="Matched using category, description similarity, and price range"
-          items={similarItems}
-          loading={recLoading}
-          skeletonCount={4}
-          compact
-        />
+      <section className={`ss-detail-about ${showFacts ? '' : 'ss-detail-about--single'}`} aria-labelledby="about-product">
+        <div className="ss-detail-description">
+          <h2 id="about-product">About this product</h2>
+          <p>{product.description || 'A detailed description is not available.'}</p>
+          <Link to={categoryLink} className="ss-detail-text-action">Explore more {product.category} <ArrowRight size={17}/></Link>
+        </div>
+        {showFacts && <div className="ss-detail-specs"><h2>Product information</h2><dl>{facts.map(([name,value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></div>}
+      </section>
+      <div className="ss-detail-recommendations">
+        <RecommendationSection id="fbt-products" title={fbtMeta.title} subtitle={fbtMeta.subtitle} badge={fbt.items.length > 0 ? fbtMeta.badge : null} items={fbt.items} loading={recLoading} skeletonCount={4} editorial/>
+        <RecommendationSection id="similar-products" title="Similar products" subtitle="Matched by category, description similarity, and price range" items={similarItems} loading={recLoading} skeletonCount={4} editorial/>
+        {recError && <div className="ss-detail-rec-error"><p>Some recommendations could not load. You can still shop this product.</p><button type="button" className="ss-button ss-button--secondary ss-button--sm" onClick={() => setRecRetry(n=>n+1)}><RefreshCw size={15}/> Retry recommendations</button></div>}
       </div>
     </div>
   );
+}
+
+export default function ProductDetailsPage() {
+  const { id } = useParams();
+  // Key by route to prevent stale product, image, quantity and feedback on navigation.
+  return <ProductContent key={id} id={id}/>;
 }
