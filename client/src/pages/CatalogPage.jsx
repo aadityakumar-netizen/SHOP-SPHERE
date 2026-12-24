@@ -1,222 +1,120 @@
-﻿import React, { useEffect, useState, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import productService from '../services/productService';
 import ProductCard from '../components/ProductCard';
 import ProductCardSkeleton from '../components/ProductCardSkeleton';
 import ProductFilters from '../components/ProductFilters';
 import Pagination from '../components/Pagination';
-import { PackageSearch, AlertCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, ChevronRight, Grid2X2, Layers, List, PackageSearch, RefreshCw, X } from 'lucide-react';
+import { CATALOG_PAGE_SIZE, DEFAULT_CATALOG_STATE, SORT_OPTIONS, filterCount, loadDiscoveryPage, readCatalogState, writeCatalogState } from '../utils/catalogDiscovery';
+import { formatCurrency } from '../utils/formatters';
+
+const money = n => formatCurrency(n).replace(/\.00$/, '');
 
 export default function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-
-  const urlSearch = searchParams.get('search') || '';
-  const urlCategory = searchParams.get('category') || 'all';
-
+  const state = useMemo(() => readCatalogState(searchParams), [searchParams]);
+  const { search, category, sort, stock, min, max, rating, page, view } = state;
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [categoryError, setCategoryError] = useState(false);
+  const [categoryRetry, setCategoryRetry] = useState(0);
+  const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  // Filter & Pagination States
-  const [search, setSearch] = useState(urlSearch);
-  const [category, setCategory] = useState(urlCategory);
-  const [sort, setSort] = useState('newest');
-  const [inStockOnly, setInStockOnly] = useState(false);
-  const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalProducts, setTotalProducts] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  // A request key distinguishes rendered results from the current URL, even
+  // before React effects run. Stale results cannot flash on filter changes.
+  const requestKey = JSON.stringify([search,category,sort,stock,min,max,rating,page,retry]);
+  const [resolvedKey, setResolvedKey] = useState(null);
+  const waiting = loading || requestKey !== resolvedKey;
+  const resultsTop = useRef(null);
+  const setParamsRef = useRef(setSearchParams);
+  setParamsRef.current = setSearchParams;
+  const count = filterCount(state);
 
-  // Sync state if URL changes (e.g. from navbar search or category link)
   useEffect(() => {
-    setSearch(urlSearch);
-    setCategory(urlCategory);
-    setPage(1);
-  }, [urlSearch, urlCategory]);
+    let cancelled = false;
+    setCategoryError(false);
+    productService.getCategories().then(res => {
+      if (!cancelled) setCategories(Array.isArray(res.categories) ? res.categories : []);
+    }).catch(() => { if (!cancelled) setCategoryError(true); });
+    return () => { cancelled = true; };
+  }, [categoryRetry]);
 
-  // Load distinct categories on mount
   useEffect(() => {
-    async function loadCategories() {
-      try {
-        const res = await productService.getCategories();
-        if (res.categories) {
-          setCategories(res.categories);
-        }
-      } catch (err) {
-        console.error('Failed to load categories:', err);
-      }
-    }
-    loadCategories();
-  }, []);
-
-  // Fetch products whenever filters or page changes
-  const fetchProducts = useCallback(async () => {
+    let current = true;
+    const controller = new AbortController();
     setLoading(true);
     setError(null);
-    try {
-      const data = await productService.getProducts({
-        search,
-        category: category === 'all' ? undefined : category,
-        sort,
-        inStockOnly,
-        page,
-        limit: 12,
-      });
+    const timer = setTimeout(async () => {
+      try {
+        const result = await loadDiscoveryPage(productService.getProducts, { search,category,sort,stock,min,max,rating,page }, controller.signal);
+        if (!current) return;
+        if (page > result.totalPages) {
+          setParamsRef.current(previous => writeCatalogState({ ...readCatalogState(previous),page:result.totalPages }), { replace:true });
+          return;
+        }
+        setProducts(result.products);
+        setTotalPages(result.totalPages);
+        setTotalProducts(result.totalProducts);
+      } catch (err) {
+        if (!current || controller.signal.aborted) return;
+        setProducts([]);
+        setTotalPages(1);
+        setTotalProducts(0);
+        setError(err.response?.data?.message || err.message || 'Could not load products. Please try again.');
+      } finally {
+        if (current) { setResolvedKey(requestKey); setLoading(false); }
+      }
+    }, 180);
+    return () => { current = false; clearTimeout(timer); controller.abort(); };
+  }, [search,category,sort,stock,min,max,rating,page,retry,requestKey]);
 
-      setProducts(data.products || []);
-      setTotalPages(data.totalPages || 1);
-      setTotalProducts(data.totalProducts || 0);
-    } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to load products from server');
-    } finally {
-      setLoading(false);
-    }
-  }, [search, category, sort, inStockOnly, page]);
-
-  // Debounced search / filter fetch
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchProducts();
-    }, 200);
-
-    return () => clearTimeout(timer);
-  }, [fetchProducts]);
-
-  const handleResetFilters = () => {
-    setSearch('');
-    setCategory('all');
-    setSort('newest');
-    setInStockOnly(false);
-    setPage(1);
-    setSearchParams({});
+  const change = (patch, { replace = false, keepPage = false } = {}) => {
+    setSearchParams(previous => writeCatalogState({ ...readCatalogState(previous), ...patch, ...(!keepPage ? { page:1 } : {}) }), { replace });
   };
-
-  const handleCategoryChange = (newCategory) => {
-    setCategory(newCategory);
-    setPage(1);
-    const newParams = new URLSearchParams(searchParams);
-    if (newCategory === 'all') {
-      newParams.delete('category');
-    } else {
-      newParams.set('category', newCategory);
-    }
-    setSearchParams(newParams);
+  const reset = () => setSearchParams(writeCatalogState({ ...DEFAULT_CATALOG_STATE, view }), { replace: false });
+  const goPage = newPage => {
+    if (newPage < 1 || newPage > totalPages || newPage === page) return;
+    change({page:newPage},{keepPage:true});
+    resultsTop.current?.scrollIntoView({ behavior:'smooth', block:'start' });
   };
-
-  const handleSearchChange = (newSearch) => {
-    setSearch(newSearch);
-    setPage(1);
-    const newParams = new URLSearchParams(searchParams);
-    if (!newSearch) {
-      newParams.delete('search');
-    } else {
-      newParams.set('search', newSearch);
-    }
-    setSearchParams(newParams);
-  };
+  const from = totalProducts ? (page - 1) * CATALOG_PAGE_SIZE + 1 : 0;
+  const to = Math.min(page * CATALOG_PAGE_SIZE,totalProducts);
+  const chips = [
+    search.trim() && { text:`“${search.trim()}”`, remove:{search:''} },
+    category !== 'all' && { text:category, remove:{category:'all'} },
+    (min != null || max != null) && { text:min != null && max != null ? `${money(min)}–${money(max)}` : min != null ? `${money(min)} and up` : `Up to ${money(max)}`, remove:{min:null,max:null} },
+    rating > 0 && { text:`${rating}+ stars`, remove:{rating:0} },
+    stock && { text:'In stock only', remove:{stock:false} },
+  ].filter(Boolean);
 
   return (
-    <div className="space-y-6">
-      {/* Page Heading */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-            {search
-              ? `Results for "${search}"`
-              : category !== 'all'
-              ? `${category} Department`
-              : 'All Products'}
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Check each product page for other buying options and live stock status.
-          </p>
-        </div>
+    <div className="ss-catalog">
+      <nav className="ss-catalog-crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><ChevronRight size={15} /><Link to="/products" aria-current={category === 'all' && !search ? 'page' : undefined}>Shop</Link>{(category !== 'all' || search) && <><ChevronRight size={15} /><span aria-current="page">{category !== 'all' ? category : 'Search results'}</span></>}</nav>
+      <section className="ss-catalog-heading" aria-labelledby="catalog-title">
+        <div><h1 id="catalog-title">{search.trim() ? `Results for "${search.trim()}"` : category !== 'all' ? category : 'Explore the collection'}</h1><p>{search.trim() ? 'Refine your search to find the right gear.' : 'Discover tech by category, price, rating and availability.'}</p></div>
+        <Link to="/kit" className="ss-catalog-kit-link"><span className="ss-catalog-kit-icon"><Layers size={22} /></span><span><strong>Build a tech kit</strong><small>Shop within your budget</small></span><ArrowUpRight size={18} /></Link>
+      </section>
+      <div className="ss-catalog-layout">
+        <ProductFilters state={state} categories={categories} onChange={change} onReset={reset} categoryError={categoryError} onRetryCategories={() => setCategoryRetry(n=>n+1)} open={filtersOpen} onToggle={()=>setFiltersOpen(open=>!open)} count={count} />
+        <section className="ss-catalog-main" aria-label="Product results" ref={resultsTop}>
+          <div className="ss-catalog-toolbar">
+            <p className="ss-catalog-result-count" aria-live="polite">{waiting ? 'Loading products…' : error ? 'Products unavailable' : totalProducts ? <><strong>{totalProducts}</strong> {totalProducts === 1 ? 'product' : 'products'} <span>· Showing {from}–{to}</span></> : '0 products'}</p>
+            <div className="ss-catalog-toolbar-actions"><label>Sort by <select aria-label="Sort products" value={sort} onChange={e => change({sort:e.target.value})}>{SORT_OPTIONS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+              <div className="ss-catalog-view" role="group" aria-label="Product view"><button type="button" aria-label="Grid view" aria-pressed={view==='grid'} onClick={()=>change({view:'grid'},{keepPage:true})}><Grid2X2 size={19}/></button><button type="button" aria-label="List view" aria-pressed={view==='list'} onClick={()=>change({view:'list'},{keepPage:true})}><List size={21}/></button></div>
+            </div>
+          </div>
+          {chips.length > 0 && <div className="ss-catalog-chips" aria-label="Active filters">{chips.map(({text,remove})=><button type="button" key={Object.keys(remove).join(',')} aria-label={`Remove ${text} filter`} onClick={()=>change(remove)}>{text}<X size={14}/></button>)}<button type="button" className="ss-catalog-clear-chip" onClick={reset}>Clear all</button></div>}
+          <div className={`ss-catalog-results ss-catalog-results--${view}`} aria-busy={waiting}>
+            {waiting ? Array.from({length:6},(_,index)=><ProductCardSkeleton key={index}/>) : error ? <div className="ss-catalog-state" role="alert"><span className="ss-catalog-state-icon ss-catalog-state-icon--error"><AlertCircle size={30}/></span><h2>We couldn't load the results</h2><p>{error}</p><button type="button" className="ss-button ss-button--secondary" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={17}/> Retry</button></div> : products.length ? products.map(product=><ProductCard key={product._id} product={product} presentation={`catalog-${view}`}/>) : <div className="ss-catalog-state"><span className="ss-catalog-state-icon"><PackageSearch size={32}/></span><h2>No matching products</h2><p>Try a broader search, different category, or wider price range.</p><button type="button" className="ss-button ss-button--primary" onClick={reset}>Clear all filters</button></div>}
+          </div>
+          {!waiting && !error && totalProducts > 0 && <Pagination currentPage={page} totalPages={totalPages} onPageChange={goPage}/>}
+        </section>
       </div>
-
-      {/* Filter Bar */}
-      <ProductFilters
-        search={search}
-        setSearch={handleSearchChange}
-        category={category}
-        setCategory={handleCategoryChange}
-        categories={categories}
-        sort={sort}
-        setSort={(val) => {
-          setSort(val);
-          setPage(1);
-        }}
-        inStockOnly={inStockOnly}
-        setInStockOnly={(val) => {
-          setInStockOnly(val);
-          setPage(1);
-        }}
-        onReset={handleResetFilters}
-        totalProducts={totalProducts}
-      />
-
-      {/* Error Alert */}
-      {error && (
-        <div className="p-4 rounded-md bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            <span>{error}</span>
-          </div>
-          <button
-            onClick={fetchProducts}
-            className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold bg-rose-600 text-white rounded-md hover:bg-rose-700 transition-colors"
-          >
-            <RefreshCw className="w-3.5 h-3.5" /> Retry
-          </button>
-        </div>
-      )}
-
-      {/* Product Grid / Loading / Empty States */}
-      {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <ProductCardSkeleton key={i} />
-          ))}
-        </div>
-      ) : error ? null : products.length > 0 ? (
-        <>
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-            {products.map((product) => (
-              <ProductCard key={product._id} product={product} />
-            ))}
-          </div>
-
-          {/* Pagination */}
-          <div className="pt-4 flex justify-center">
-            <Pagination
-              currentPage={page}
-              totalPages={totalPages}
-              onPageChange={(newPage) => {
-                setPage(newPage);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            />
-          </div>
-        </>
-      ) : (
-        /* Empty State */
-        <div className="py-16 text-center bg-white rounded-lg border border-slate-200 p-8 shadow-sm">
-          <div className="w-14 h-14 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-3">
-            <PackageSearch className="w-7 h-7" />
-          </div>
-          <h3 className="text-base font-bold text-slate-900 mb-1">No results found</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto mb-5">
-            Try checking your spelling or use more general terms.
-          </p>
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className="px-4 py-2 text-xs font-semibold rounded-md bg-brand-700 hover:bg-brand-800 text-white transition-colors shadow-sm"
-          >
-            Clear All Filters
-          </button>
-        </div>
-      )}
     </div>
   );
 }
-

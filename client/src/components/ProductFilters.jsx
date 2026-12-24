@@ -1,133 +1,62 @@
-import React from 'react';
-import { Search, X, SlidersHorizontal } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, Search, SlidersHorizontal, Star, X } from 'lucide-react';
+import { PRICE_PRESETS, RATING_OPTIONS, priceInput, validatePriceRange } from '../utils/catalogDiscovery';
 
-export default function ProductFilters({
-  search,
-  setSearch,
-  category,
-  setCategory,
-  categories,
-  sort,
-  setSort,
-  inStockOnly,
-  setInStockOnly,
-  onReset,
-  totalProducts,
-}) {
-  const hasActiveFilters = Boolean(
-    (search && search.trim() !== '') ||
-      (category && category !== 'all') ||
-      inStockOnly ||
-      sort !== 'newest'
-  );
-
+export default function ProductFilters({ state, categories, onChange, onReset, categoryError, onRetryCategories, open, onToggle, count }) {
+  const [min, setMin] = useState(priceInput(state.min));
+  const [max, setMax] = useState(priceInput(state.max));
+  const [priceError, setPriceError] = useState('');
+  useEffect(() => { setMin(priceInput(state.min)); setMax(priceInput(state.max)); setPriceError(''); }, [state.min, state.max]);
+  const applyPrice = e => {
+    e.preventDefault();
+    const value = validatePriceRange(min.trim(), max.trim());
+    if (value.error) { setPriceError(value.error); return; }
+    setPriceError('');
+    onChange({ min: value.min, max: value.max });
+  };
+  const categoryOptions = ['all', ...categories.filter(cat => cat.toLowerCase() !== 'all')];
+  if (!categoryOptions.some(cat => cat.toLowerCase() === state.category.toLowerCase())) categoryOptions.push(state.category);
   return (
-    <div className="bg-white rounded-lg border border-slate-200 p-4 space-y-3 shadow-sm">
-      {/* Top Row: Search Input & Controls */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        {/* Search Bar */}
-        <div className="relative flex-1">
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-            <Search className="w-4 h-4" />
+    <aside className="ss-catalog-filter-shell" aria-label="Product filters">
+      <button type="button" className="ss-catalog-filter-toggle" aria-expanded={open} aria-controls="catalog-filter-panel" onClick={onToggle}>
+        <SlidersHorizontal size={19} /> Filters {count > 0 && <span className="ss-filter-count">{count}</span>}<span className="ml-auto">{open ? 'Hide' : 'Show'}</span>
+      </button>
+      <div id="catalog-filter-panel" className={`ss-catalog-filter-panel ${open ? 'ss-catalog-filter-panel--open' : ''}`}>
+        <div className="ss-catalog-filter-heading"><h2><SlidersHorizontal size={20} /> Filters</h2><button type="button" onClick={() => { setMin(''); setMax(''); setPriceError(''); onReset(); }} className="ss-catalog-link">Reset all</button></div>
+        <div className="ss-catalog-filter-group">
+          <label className="ss-catalog-label" htmlFor="catalog-search">Search catalogue</label>
+          <div className="ss-catalog-search"><Search size={17} aria-hidden="true" /><input id="catalog-search" type="search" maxLength={120} placeholder="Search catalogue" value={state.search} onChange={e => onChange({search:e.target.value}, {replace:true})} />{state.search && <button type="button" aria-label="Clear catalogue search" onClick={() => onChange({search:''})}><X size={16} /></button>}</div>
+        </div>
+        <fieldset className="ss-catalog-filter-group">
+          <legend>Category</legend>
+          <div className="ss-catalog-category-options">
+            {categoryOptions.map(cat => <label key={cat} className="ss-catalog-radio"><input type="radio" name="catalog-category" checked={state.category.toLowerCase() === cat.toLowerCase()} onChange={() => onChange({category:cat})} /><span>{cat === 'all' ? 'All products' : cat}</span></label>)}
           </div>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search products by keyword..."
-            className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-md text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-700 focus:border-brand-700"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600"
-              title="Clear search"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        {/* Filter Controls: In-Stock Toggle & Sort */}
-        <div className="flex items-center gap-2">
-          {/* In-Stock Toggle */}
-          <label className="flex items-center gap-1.5 cursor-pointer text-xs font-medium text-slate-700 select-none bg-slate-50 hover:bg-slate-100 border border-slate-300 px-3 py-2 rounded-md transition-colors">
-            <input
-              type="checkbox"
-              checked={inStockOnly}
-              onChange={(e) => setInStockOnly(e.target.checked)}
-              className="w-3.5 h-3.5 text-amber-500 rounded border-slate-300 focus:ring-brand-600"
-            />
-            <span>In Stock Only</span>
-          </label>
-
-          {/* Sort Selector */}
-          <div className="relative">
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-              className="appearance-none bg-slate-50 border border-slate-300 text-xs font-medium text-slate-800 rounded-md px-3 py-2 pr-8 focus:outline-none focus:ring-1 focus:ring-brand-700 focus:border-brand-700 cursor-pointer"
-            >
-              <option value="newest">Sort by: Featured</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-              <option value="rating">Avg. Customer Review</option>
-              <option value="name-asc">Name: A to Z</option>
-            </select>
-            <div className="absolute inset-y-0 right-0 pr-2 flex items-center pointer-events-none text-slate-400">
-              <SlidersHorizontal className="w-3 h-3" />
-            </div>
+          {categoryError && <p className="ss-catalog-filter-note">Couldn't load categories. <button type="button" className="ss-catalog-link" onClick={onRetryCategories}>Retry</button></p>}
+        </fieldset>
+        <form className="ss-catalog-filter-group" onSubmit={applyPrice}>
+          <h3>Price range</h3>
+          <div className="ss-catalog-price-inputs">
+            <label>Min (₹)<input value={min} inputMode="decimal" maxLength={11} placeholder="0" onChange={e => setMin(e.target.value)} aria-invalid={Boolean(priceError)} /></label>
+            <label>Max (₹)<input value={max} inputMode="decimal" maxLength={11} placeholder="Any" onChange={e => setMax(e.target.value)} aria-invalid={Boolean(priceError)} /></label>
           </div>
+          {priceError && <p className="ss-catalog-price-error" role="alert">{priceError}</p>}
+          <button type="submit" className="ss-button ss-button--secondary ss-button--sm w-full">Apply price</button>
+          <div className="ss-catalog-presets" aria-label="Quick price ranges">
+            {PRICE_PRESETS.map(preset => <button type="button" key={preset.label} aria-pressed={state.min === preset.min && state.max === preset.max} onClick={() => { setMin(priceInput(preset.min)); setMax(priceInput(preset.max)); setPriceError(''); onChange({ min:preset.min,max:preset.max }); }}>{preset.label}</button>)}
+            {(state.min != null || state.max != null) && <button type="button" onClick={() => onChange({min:null,max:null})}>Any price</button>}
+          </div>
+        </form>
+        <fieldset className="ss-catalog-filter-group">
+          <legend>Rating</legend>
+          {RATING_OPTIONS.map(rating => <label className="ss-catalog-radio" key={rating}><input type="radio" name="catalog-rating" checked={state.rating === rating} onChange={() => onChange({rating})} />{rating ? <><Star size={16} className="text-amber-600 fill-amber-400" /><span>{rating}+ stars</span></> : <span>Any rating</span>}</label>)}
+        </fieldset>
+        <div className="ss-catalog-filter-group ss-catalog-filter-last">
+          <h3>Availability</h3>
+          <label className="ss-catalog-check"><input type="checkbox" checked={state.stock} onChange={e => onChange({stock:e.target.checked})} /><span>In stock only</span><Check size={15} className="ss-catalog-check-mark" /></label>
         </div>
+        <button type="button" className="ss-button ss-button--primary ss-catalog-mobile-done" onClick={onToggle}>View results</button>
       </div>
-
-      {/* Category Pills & Results Status */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold text-slate-500 mr-1">Category:</span>
-          <button
-            type="button"
-            onClick={() => setCategory('all')}
-            className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-              category === 'all'
-                ? 'bg-slate-900 text-white'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            All
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
-              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                category.toLowerCase() === cat.toLowerCase()
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-3 text-slate-600">
-          <span>
-            <strong className="text-slate-900">{totalProducts}</strong> products found
-          </span>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={onReset}
-              className="font-medium text-amber-700 hover:text-amber-800 underline flex items-center gap-0.5"
-            >
-              <X className="w-3 h-3" /> Reset
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
+    </aside>
   );
 }

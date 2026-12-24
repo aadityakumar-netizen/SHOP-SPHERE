@@ -2,11 +2,11 @@ import axios from 'axios';
 import api from './api';
 import { isPreview } from '../utils/previewMode';
 
-function catalogGet(path, params = {}) {
+function catalogGet(path, params = {}, { signal } = {}) {
   if (isPreview && !params.includeInactive) {
-    return axios.get('/api/preview-catalog', { params: { ...params, path }, timeout: 12000 });
+    return axios.get('/api/preview-catalog', { params: { ...params, path }, timeout: 12000, signal });
   }
-  return api.get(path, { params });
+  return api.get(path, { params, signal });
 }
 
 export const productService = {
@@ -14,8 +14,8 @@ export const productService = {
    * Fetch paginated and filtered products
    * @param {Object} params - Query parameters { search, category, sort, inStockOnly, page, limit }
    */
-  async getProducts(params = {}) {
-    const response = await catalogGet('/products', params);
+  async getProducts(params = {}, options = {}) {
+    const response = await catalogGet('/products', params, options);
     return response.data;
   },
 
