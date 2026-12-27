@@ -1,11 +1,12 @@
 import axios from 'axios';
 import api from './api';
+import { isPreview } from '../utils/previewMode';
 
-function catalogGet(path, params = {}) {
-  if (import.meta.env.VITE_VERCEL_ENV === 'preview' && !params.includeInactive) {
-    return axios.get('/api/preview-catalog', { params: { ...params, path }, timeout: 12000 });
+function catalogGet(path, params = {}, { signal } = {}) {
+  if (isPreview && !params.includeInactive) {
+    return axios.get('/api/preview-catalog', { params: { ...params, path }, timeout: 12000, signal });
   }
-  return api.get(path, { params });
+  return api.get(path, { params, signal });
 }
 
 export const productService = {
@@ -13,23 +14,29 @@ export const productService = {
    * Fetch paginated and filtered products
    * @param {Object} params - Query parameters { search, category, sort, inStockOnly, page, limit }
    */
-  async getProducts(params = {}) {
-    const response = await catalogGet('/products', params);
+  async getProducts(params = {}, options = {}) {
+    const response = await catalogGet('/products', params, options);
     return response.data;
   },
 
   // Kit recommendations require all pages, including categories with no stock.
-  async getKitCatalog() {
+  async getKitCatalog({ signal } = {}) {
     const products = new Map();
     let totalPages = 1;
+    let expectedTotal;
     for (let page = 1; page <= totalPages; page++) {
-      const data = await productService.getProducts({ page, limit: 50, sort: 'name-asc' });
+      const data = await productService.getProducts({ page, limit: 50, sort: 'name-asc' }, { signal });
       if (!Array.isArray(data.products) || !Number.isInteger(data.totalPages) ||
-          (page > 1 && data.totalPages !== totalPages)) {
+          data.totalPages < 0 || !Number.isSafeInteger(data.totalProducts) || data.totalProducts < 0 ||
+          (page > 1 && (data.totalPages !== totalPages || data.totalProducts !== expectedTotal))) {
         throw new Error('The catalog changed while loading.');
       }
       totalPages = data.totalPages;
-      for (const p of data.products) products.set(p._id, p);
+      expectedTotal = data.totalProducts;
+      for (const p of data.products) {
+        if (!p?._id || products.has(p._id)) throw new Error('The catalog changed while loading.');
+        products.set(p._id, p);
+      }
       if (page >= totalPages && products.size !== data.totalProducts) {
         throw new Error('The catalog changed while loading.');
       }
@@ -41,8 +48,8 @@ export const productService = {
    * Fetch single product by ID or slug
    * @param {string} idOrSlug - MongoDB ObjectId or product slug
    */
-  async getProductById(idOrSlug) {
-    const response = await catalogGet(`/products/${idOrSlug}`);
+  async getProductById(idOrSlug, options = {}) {
+    const response = await catalogGet(`/products/${encodeURIComponent(idOrSlug)}`, {}, options);
     return response.data;
   },
 

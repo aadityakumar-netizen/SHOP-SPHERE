@@ -1,9 +1,12 @@
 import { mergeKit } from '../utils/kit';
+import { applyCartQuantity } from '../utils/cartCheckout';
+import { useOptionalRecommendations } from './RecommendationContext';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const CartContext = createContext(null);
 
 export const CartProvider = ({ children }) => {
+  const recommendations = useOptionalRecommendations();
   // A checkout attempt belongs to the cart, not to a single button click.
   // Persist both together so reloads and a lost HTTP response reuse the key.
   const [cart, setCart] = useState(() => {
@@ -99,36 +102,34 @@ export const CartProvider = ({ children }) => {
       }
     });
 
+    if (recommendations?.trackEvent && product._id) {
+      recommendations.trackEvent({ eventType: 'add_to_cart', productId: product._id });
+    }
+
     return { success, message };
   };
 
   /**
    * Update quantity of an item in the cart
    */
-  const updateQuantity = (productId, newQuantity) => {
+  const updateQuantity = (productId, newQuantity, liveProduct) => {
     if (newQuantity <= 0) {
       removeFromCart(productId);
       return;
     }
-
-    setCartItems((prevItems) =>
-      prevItems.map((item) => {
-        if (item.product._id === productId) {
-          const clampedQty = Math.min(newQuantity, item.product.stock);
-          return { ...item, quantity: clampedQty };
-        }
-        return item;
-      })
-    );
+    setCartItems((prevItems) => applyCartQuantity(prevItems, productId, newQuantity, liveProduct));
   };
 
   /**
    * Remove an item from the cart
    */
-  const removeFromCart = (productId) => {
+  const removeFromCart = (productId, { track = true } = {}) => {
     setCartItems((prevItems) =>
       prevItems.filter((item) => item.product._id !== productId)
     );
+    if (track && recommendations?.trackEvent && productId) {
+      recommendations.trackEvent({ eventType: 'remove_from_cart', productId });
+    }
   };
 
   /**

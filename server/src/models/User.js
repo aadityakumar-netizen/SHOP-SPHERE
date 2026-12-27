@@ -42,6 +42,14 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    personalizationEnabled: {
+      type: Boolean,
+      default: true,
+    },
+    personalizationClearedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

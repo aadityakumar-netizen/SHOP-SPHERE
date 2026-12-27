@@ -1,20 +1,25 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, ShoppingCart, Check } from 'lucide-react';
+import { Star, ShoppingCart, Check, ImageOff } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
 import { useCart } from '../context/CartContext';
+import { Surface, Badge } from '../design/primitives';
 
-export default function ProductCard({ product }) {
-  const { addToCart } = useCart();
+export default function ProductCard({ product, recommendationReason = null, presentation = null }) {
+  const { addToCart, cartItems } = useCart();
   const [added, setAdded] = useState(false);
+  const [failedImage, setFailedImage] = useState(null);
 
   const isOutOfStock = product.stock === 0;
   const isLowStock = product.stock > 0 && product.stock <= 5;
+  const catalog = presentation === 'catalog-grid' || presentation === 'catalog-list';
+  const quantityInCart = cartItems.find(item => item.product._id === product._id)?.quantity || 0;
+  const atStockLimit = !isOutOfStock && quantityInCart >= product.stock;
 
   const handleAddToCart = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (isOutOfStock) return;
+    if (isOutOfStock || (catalog && atStockLimit)) return;
 
     addToCart(product, 1);
     setAdded(true);
@@ -23,8 +28,31 @@ export default function ProductCard({ product }) {
     }, 1500);
   };
 
+  if (catalog) return (
+    <article className={`ss-catalog-card ss-catalog-card--${presentation === 'catalog-list' ? 'list' : 'grid'}`}>
+      <Link to={`/products/${product.slug || product._id}`} className="ss-catalog-card-link">
+        <div className="ss-catalog-card-media">
+          {!product.imageUrl || failedImage === product.imageUrl ? <div className="ss-catalog-image-fallback" aria-hidden="true"><ImageOff size={28} /></div> : <img src={product.imageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailedImage(product.imageUrl)} />}
+        </div>
+        <div className="ss-catalog-card-copy">
+          <span className="ss-catalog-card-category">{product.category}</span>
+          <h2>{product.name}</h2>
+          {typeof product.rating === 'number' && product.rating > 0 && <span className="ss-catalog-card-rating"><Star size={15} aria-hidden="true" /><strong>{product.rating.toFixed(1)}</strong>{Boolean(product.numReviews) && <small>({product.numReviews})</small>}</span>}
+          {presentation === 'catalog-list' && product.description && <p>{product.description}</p>}
+        </div>
+      </Link>
+      <div className="ss-catalog-card-bottom">
+        <strong className="ss-catalog-card-price">{formatCurrency(product.pricePaise)}</strong>
+        <span className={`ss-catalog-card-stock ${isOutOfStock ? 'ss-catalog-card-stock--out' : isLowStock ? 'ss-catalog-card-stock--low' : ''}`}><i aria-hidden="true" />{isOutOfStock ? 'Out of stock' : isLowStock ? `Only ${product.stock} left` : 'In stock'}</span>
+        <button type="button" onClick={handleAddToCart} disabled={isOutOfStock || atStockLimit} className="ss-button ss-button--primary ss-catalog-add" aria-label={`${isOutOfStock ? 'Out of stock' : atStockLimit ? 'Stock limit reached' : added ? 'Added to cart' : 'Add to cart'}: ${product.name}`}>
+          {added ? <Check size={17}/> : <ShoppingCart size={17}/>}{isOutOfStock ? 'Unavailable' : added ? 'Added to cart' : atStockLimit ? 'Stock limit reached' : 'Add to cart'}
+        </button>
+      </div>
+    </article>
+  );
+
   return (
-    <div className="bg-white rounded-lg border border-slate-200 hover:border-slate-300 hover:shadow-md transition-shadow duration-200 flex flex-col justify-between p-4 h-full">
+    <Surface className="hover:border-slate-300 hover:shadow-md transition-shadow duration-200 flex flex-col justify-between p-4 h-full">
       {/* Top: Product Image */}
       <Link
         to={`/products/${product.slug || product._id}`}
@@ -46,11 +74,16 @@ export default function ProductCard({ product }) {
 
         {/* Product Title */}
         <h3
-          className="text-sm font-medium text-slate-900 group-hover:text-amber-700 transition-colors line-clamp-2 leading-snug mb-2"
+          className="text-sm font-medium text-slate-900 group-hover:text-brand-700 transition-colors line-clamp-2 leading-snug mb-1.5"
           title={product.name}
         >
           {product.name}
         </h3>
+        {recommendationReason && (
+          <Badge className="mb-2">
+            {recommendationReason}
+          </Badge>
+        )}
       </Link>
 
       {/* Middle: Rating & Price */}
@@ -100,7 +133,7 @@ export default function ProductCard({ product }) {
               ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed shadow-none'
               : added
               ? 'bg-emerald-600 text-white shadow-emerald-200'
-              : 'bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500/60 hover:border-amber-600'
+              : 'bg-brand-700 hover:bg-brand-800 text-white border border-brand-700 hover:border-brand-800'
           }`}
         >
           {added ? (
@@ -112,12 +145,12 @@ export default function ProductCard({ product }) {
             <span>Out of Stock</span>
           ) : (
             <>
-              <ShoppingCart className="w-3.5 h-3.5 text-slate-950" />
+              <ShoppingCart className="w-3.5 h-3.5" />
               <span>Add to Cart</span>
             </>
           )}
         </button>
       </div>
-    </div>
+    </Surface>
   );
 }

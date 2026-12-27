@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import env from './env.js';
+import { previewDatabaseName } from './previewDatabase.js';
 
 // Module scope is reused by warm Vercel function instances. Keeping the
 // in-flight promise here prevents concurrent requests from opening competing
@@ -20,6 +21,10 @@ const getSafeDatabaseErrorMessage = (error) =>
  * deliberately rethrown for the caller to turn into an HTTP response.
  */
 export const connectDB = async () => {
+  const previewDb = previewDatabaseName(env.MONGODB_URI);
+  if (previewDb && mongoose.connection.readyState === 1 && mongoose.connection.name !== previewDb) {
+    throw new Error('Preview database connection is not isolated.');
+  }
   if (mongoose.connection.readyState === 1) {
     return mongoose;
   }
@@ -34,6 +39,7 @@ export const connectDB = async () => {
 
   connectionPromise = mongoose
     .connect(env.MONGODB_URI, {
+      ...(previewDb ? { dbName: previewDb } : {}),
       autoIndex: true, // Preserve existing index-creation behavior
     })
     .then((conn) => {

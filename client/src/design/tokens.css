@@ -1,0 +1,59 @@
+/* ShopSphere design tokens. RGB channels enable Tailwind opacity modifiers. */
+:root {
+  --ss-navy: 16 28 44;
+  --ss-navy-raised: 30 45 63;
+  --ss-cloud: 248 250 252;
+  --ss-white: 255 255 255;
+  --ss-muted: 71 85 105;
+  --ss-line: 226 232 240;
+  --ss-brand-50: 240 253 250;
+  --ss-brand-100: 204 251 241;
+  --ss-brand-200: 153 246 228;
+  --ss-brand-300: 94 234 212;
+  --ss-brand-400: 45 212 191;
+  --ss-brand-500: 20 184 166;
+  --ss-brand-600: 13 148 136;
+  --ss-brand-700: 15 118 110;
+  --ss-brand-800: 17 94 89;
+  --ss-brand-900: 19 78 74;
+  --ss-offer: 245 158 11;
+  --ss-success: 5 122 85;
+  --ss-danger: 190 18 60;
+  --ss-warning: 146 64 14;
+  --ss-font-body: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ss-font-display: Manrope, Inter, system-ui, sans-serif;
+  --ss-space-1: 4px;
+  --ss-space-2: 8px;
+  --ss-space-3: 12px;
+  --ss-space-4: 16px;
+  --ss-space-6: 24px;
+  --ss-space-8: 32px;
+  --ss-space-12: 48px;
+  --ss-radius-sm: 8px;
+  --ss-radius-md: 12px;
+  --ss-radius-lg: 20px;
+  --ss-shadow: 0 8px 30px rgb(var(--ss-navy) / .07);
+  --ss-duration: 160ms;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url('/fonts/inter-400.woff') format('woff');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Inter;
+  src: url('/fonts/inter-700.woff') format('woff');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Manrope;
+  src: url('/fonts/manrope-700.woff') format('woff');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}

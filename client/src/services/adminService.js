@@ -4,8 +4,8 @@ export const adminService = {
   /**
    * Fetch admin summary dashboard statistics
    */
-  async getStats() {
-    const response = await api.get('/admin/stats');
+  async getStats({ signal } = {}) {
+    const response = await api.get('/admin/stats', { signal });
     return response.data;
   },
 
@@ -13,8 +13,15 @@ export const adminService = {
    * Fetch all orders with customer details
    * @param {Object} params - { orderStatus, paymentStatus, page, limit }
    */
-  async getAllOrders(params = {}) {
-    const response = await api.get('/admin/orders', { params });
+  async getAllOrders(params = {}, { signal } = {}) {
+    const response = await api.get('/admin/orders', { params, signal });
+    return response.data;
+  },
+
+  // Use the existing authenticated preview storefront catalogue route for
+  // archived as well as active products. No public catalogue query fallback.
+  async getInventory(params = {}, { signal } = {}) {
+    const response = await api.get('/products', { params: { ...params, includeInactive: true }, signal });
     return response.data;
   },
 

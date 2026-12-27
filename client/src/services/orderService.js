@@ -5,8 +5,8 @@ export const orderService = {
    * Validate cart items against live database prices and stock
    * @param {Array<{ productId: string, quantity: number }>} items
    */
-  async validateCart(items) {
-    const response = await api.post('/orders/validate-cart', { items });
+  async validateCart(items, { signal } = {}) {
+    const response = await api.post('/orders/validate-cart', { items }, { signal });
     return response.data;
   },
 
@@ -24,8 +24,8 @@ export const orderService = {
   /**
    * Fetch customer's own order history
    */
-  async getMyOrders() {
-    const response = await api.get('/orders/my');
+  async getMyOrders({ signal } = {}) {
+    const response = await api.get('/orders/my', { signal });
     return response.data;
   },
 
@@ -33,8 +33,8 @@ export const orderService = {
    * Fetch single order details by ID
    * @param {string} orderId
    */
-  async getOrderById(orderId) {
-    const response = await api.get(`/orders/${orderId}`);
+  async getOrderById(orderId, { signal } = {}) {
+    const response = await api.get(`/orders/${orderId}`, { signal });
     return response.data;
   },
 

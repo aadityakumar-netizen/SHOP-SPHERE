@@ -54,6 +54,7 @@ export const env = {
   MONGODB_URI: rawMongoUri || (nodeEnv === 'production' ? '' : 'mongodb://127.0.0.1:27017/shopsphere'),
   JWT_SECRET: rawJwtSecret,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
+  RECOMMENDATION_GUEST_SECRET: (process.env.RECOMMENDATION_GUEST_SECRET || '').trim(),
   RAZORPAY_KEY_ID: (process.env.RAZORPAY_KEY_ID || '').trim(),
   RAZORPAY_KEY_SECRET: (process.env.RAZORPAY_KEY_SECRET || '').trim(),
   RAZORPAY_WEBHOOK_SECRET: (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim(),
