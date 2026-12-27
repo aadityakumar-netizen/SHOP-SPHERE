@@ -3,6 +3,7 @@ import { quoteProduct, noRunningSale } from '../services/flashSale.service.js';
 import { releaseExpired } from '../services/orderLifecycle.service.js';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
+import { SEARCH_CORPUS_LIMIT, rankProducts, escapeRegex, legacyLiteral } from '../services/intelligentSearch.service.js';
 
 /**
  * @route   GET /api/v1/products
@@ -21,6 +22,10 @@ export const getProducts = async (req, res, next) => {
       includeInactive,
     } = req.query;
 
+    if ((search !== undefined && (typeof search !== 'string' || search.length > 240)) ||
+        (category !== undefined && (typeof category !== 'string' || category.length > 400))) {
+      return res.status(400).json({ success:false, message:'Invalid search or category.' });
+    }
     await releaseExpired();
     const now = new Date();
     const query = {};
@@ -35,9 +40,11 @@ export const getProducts = async (req, res, next) => {
       query.isActive = true;
     }
 
-    // Search filter (name, description, category)
-    if (search && search.trim() !== '') {
-      const sanitizedSearch = search.trim();
+    const smart = req.query.searchMode === 'smart' && !includeInactive && Boolean(search?.trim());
+    let rankedIds = null;
+    // Legacy clients retain literal substring search.
+    if (!smart && search && search.trim() !== '') {
+      const sanitizedSearch = escapeRegex(legacyLiteral(search.trim()));
       query.$or = [
         { name: { $regex: sanitizedSearch, $options: 'i' } },
         { description: { $regex: sanitizedSearch, $options: 'i' } },
@@ -47,12 +54,22 @@ export const getProducts = async (req, res, next) => {
 
     // Category filter
     if (category && category.toLowerCase() !== 'all') {
-      query.category = { $regex: new RegExp(`^${category.trim()}$`, 'i') };
+      query.category = { $regex: new RegExp(`^${escapeRegex(legacyLiteral(category.trim()))}$`, 'i') };
     }
 
     // Stock availability filter
     if (inStockOnly === 'true' || inStockOnly === true) {
       query.stock = { $gt: 0 };
+    }
+
+    if (smart) {
+      const candidates = await Product.find(query).select('_id name brand category tags description')
+        .limit(SEARCH_CORPUS_LIMIT + 1).lean();
+      if (candidates.length > SEARCH_CORPUS_LIMIT) {
+        return res.status(422).json({ success:false, message:'Choose a category to narrow your search.' });
+      }
+      rankedIds = rankProducts(candidates, legacyLiteral(search.trim())).map(id => new mongoose.Types.ObjectId(id));
+      query._id = { $in: rankedIds };
     }
 
     // Sorting
@@ -74,7 +91,14 @@ export const getProducts = async (req, res, next) => {
 
     // Price sorting must use the discount before pagination. Keep the indexed
     // find path for all other sorts and for the admin inventory editor.
-    const pageQuery = sortOptions.pricePaise && !includeInactive
+    const pageQuery = smart && (!sort || sort === 'relevance')
+      ? Product.aggregate([
+        { $match: query },
+        { $set: { searchRank: { $indexOfArray: [rankedIds, '$_id'] } } },
+        { $sort: { searchRank: 1, _id: 1 } }, { $skip: skip }, { $limit: limitNum },
+        { $unset: 'searchRank' },
+      ])
+      : sortOptions.pricePaise && !includeInactive
       ? Product.aggregate([
         { $match: query },
         { $set: { saleSort: { $cond: [
@@ -100,6 +124,7 @@ export const getProducts = async (req, res, next) => {
       currentPage: pageNum,
       limit: limitNum,
       serverTime: now,
+      ...(smart ? { searchEngine: 'smart-v1' } : {}),
       products: includeInactive ? products : products.map(p => quoteProduct(p, now)),
     });
   } catch (error) {

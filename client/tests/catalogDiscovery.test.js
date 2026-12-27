@@ -33,12 +33,12 @@ test('malformed URL values fail to safe defaults and reversed prices are ignored
   assert.deepEqual(readCatalogState(new URLSearchParams('category=ALL&rating=99&sort=bad&inStock=yes&minPrice=99&maxPrice=1&view=bad&page=-5')),DEFAULT_CATALOG_STATE);
 });
 test('literal search escapes backend regex metacharacters and keeps existing query allowlist', () => {
-  assert.deepEqual(serverCatalogParams(state({ search:'  C++ [x].*  ',category:'Audio (new)',stock:true,sort:'rating' })),{ search:'C\\+\\+ \\[x\\]\\.\\*',category:'Audio \\(new\\)',sort:'rating',inStockOnly:true });
+  assert.deepEqual(serverCatalogParams(state({ search:'  C++ [x].*  ',category:'Audio (new)',stock:true,sort:'rating' })),{ search:'C\\+\\+ \\[x\\]\\.\\*',category:'Audio \\(new\\)',sort:'rating',inStockOnly:true,searchMode:'smart' });
 });
 test('normal discovery uses one server page with supported filters and never fetches all products', async () => {
   const f=fixtures(Array.from({length:36},(_,i)=>product(i,i*100,4)));
   const ctrl=new AbortController();const result=await loadDiscoveryPage(f.get,state({page:2,search:'headphones',category:'Audio',stock:true,sort:'rating'}),ctrl.signal);
-  assert.equal(f.calls.length,1);assert.deepEqual(f.calls[0].params,{search:'headphones',category:'Audio',sort:'rating',inStockOnly:true,page:2,limit:12});
+  assert.equal(f.calls.length,1);assert.deepEqual(f.calls[0].params,{search:'headphones',category:'Audio',sort:'rating',inStockOnly:true,searchMode:'smart',page:2,limit:12});
   assert.equal(f.calls[0].options.signal,ctrl.signal);assert.equal(result.products[0]._id,'12');assert.equal(result.totalProducts,36);assert.equal(result.totalPages,3);
 });
 test('price and rating filters consider all candidate pages, respect inclusive integer paise and paginate matching results', async () => {
@@ -78,4 +78,19 @@ test('advanced rating order is deterministic even when many products tie', async
   const f=fixtures([product('b',10000,4.5),product('c',10000,5),product('a',10000,4.5)]);
   const result=await loadDiscoveryPage(f.get,state({rating:4,sort:'rating'}));
   assert.deepEqual(result.products.map(p=>p._id),['c','a','b']);
+});
+
+test('search defaults to relevance but explicit sorts survive URL round trips',()=>{
+  const s=readCatalogState(new URLSearchParams('search=headphons'));
+  assert.equal(s.sort,'relevance');
+  assert.equal(writeCatalogState(s).toString(),'search=headphons');
+  assert.equal(readCatalogState(writeCatalogState({...s,sort:'newest'})).sort,'newest');
+  assert.equal(readCatalogState(new URLSearchParams('sort=relevance')).sort,'newest');
+});
+test('advanced price filtering preserves ranked order across the complete search result',async()=>{
+  const f=fixtures([product('z',2100,4),product('a',1500,4),product('b',3300,4)]);
+  const result=await loadDiscoveryPage(f.get,state({search:'headphons',sort:'relevance',max:2500}));
+  assert.equal(f.calls[0].params.searchMode,'smart');
+  assert.equal(f.calls[0].params.sort,'relevance');
+  assert.deepEqual(result.products.map(p=>p._id),['z','a']);
 });

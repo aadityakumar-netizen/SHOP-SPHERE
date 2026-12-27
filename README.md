@@ -23,6 +23,14 @@ Run `npm --prefix client ci` followed by `npm --prefix client test`. The suite c
 
 On the personalized recommendations preview, same-origin functions relay catalog, sign-in, registration, session checks and recommendation requests to the isolated preview backend. Production uses the existing API directly.
 
+## Try intelligent product search
+
+Use the top search bar or catalogue search field. Try a typo such as `headphons`, a synonym such as `earphones`, or a multi-word query such as `wireless headphones`. A query like `headphones under ₹3,000` in the top bar applies a strict price cap of ₹2,999.99; `up to ₹3,000` includes the boundary. Suggestions refresh after a short typing pause and support keyboard navigation. Recent searches are held only in the mounted storefront navbar and can be cleared.
+
+The [lexical ranker](server/src/services/intelligentSearch.service.js) builds weighted token postings over active product metadata, with title, brand, category, tags and description weights. It rewards exact phrases, then synonyms and prefixes, and uses bounded edit distance if there is no lexical match for a term. Each query term must match the product. Relevance order is deterministic; shoppers may still sort by price, rating, or name. The search uses the current database (including current sale pricing and stock), not a persistent search cache. Legacy API clients can continue to use literal substring search.
+
+This is a small-catalogue implementation, not a managed search cluster: at most 2,000 candidate products are ranked per request; when that bound is reached, narrow by category. Existing advanced price/rating filtering reads at most 500 matching products to avoid incomplete results. Preview frontends using the earlier isolated backend retain basic substring results until the backend supports `searchMode=smart`. No new environment variables, services or database migrations are needed.
+
 ## Run a limited flash sale
 
 Sign in as an admin and open **Admin dashboard → Flash sales** (`/admin/flash-sales`). Select a product, enter a lower price, set a unit limit and choose 1 to 1,440 minutes. Check the preview, then select **Launch flash sale** and confirm. The Vercel preview only lets you plan. Launch and end controls are disabled there.
