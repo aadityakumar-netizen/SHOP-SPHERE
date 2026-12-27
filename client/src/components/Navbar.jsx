@@ -98,7 +98,7 @@ export default function Navbar() {
         <nav className="ss-nav-desktop" aria-label="Main navigation">
           <NavLink to="/" end>Home</NavLink>
           <div className="ss-nav-popover-wrap">
-            <button ref={shopRef} type="button" aria-expanded={openPanel === 'shop'} aria-controls="ss-shop-menu"
+            <button ref={shopRef} type="button" aria-expanded={openPanel === 'shop'} aria-controls={openPanel === 'shop' ? 'ss-shop-menu' : undefined}
               className={location.pathname.startsWith('/products') ? 'ss-nav-active' : ''} onClick={() => toggle('shop')}>
               Shop <ChevronDown size={15} />
             </button>
@@ -121,13 +121,13 @@ export default function Navbar() {
         <div className="ss-nav-actions">
           <Link to="/orders" className="ss-nav-order ss-nav-action" aria-label="Orders"><Package size={21} /><span>Orders</span></Link>
           <div className="ss-nav-popover-wrap ss-nav-account">
-            {isAuthenticated ? <button ref={accountRef} type="button" className="ss-nav-action" aria-expanded={openPanel === 'account'} aria-controls="ss-account-menu" onClick={() => toggle('account')}>
+            {isAuthenticated ? <button ref={accountRef} type="button" className="ss-nav-action" aria-expanded={openPanel === 'account'} aria-controls={openPanel === 'account' ? 'ss-account-menu' : undefined} onClick={() => toggle('account')}>
               <User size={21} /><span>Account</span>
             </button> : <Link to="/login" className="ss-nav-action"><User size={21} /><span>Sign in</span></Link>}
             {isAuthenticated && openPanel === 'account' && <div className="ss-nav-panel ss-nav-account-panel" id="ss-account-menu">{accountLinks()}</div>}
           </div>
           <Link to="/cart" className="ss-nav-cart" aria-label={`Cart, ${totalItemsCount} items`}><ShoppingBag size={21} /><span className="ss-nav-cart-label">Cart</span><span className="ss-nav-cart-count">{totalItemsCount}</span></Link>
-          <button ref={mobileRef} type="button" className="ss-nav-mobile-toggle" aria-label={openPanel === 'mobile' ? 'Close navigation' : 'Open navigation'} aria-expanded={openPanel === 'mobile'} aria-controls="ss-mobile-menu" onClick={() => toggle('mobile')}>
+          <button ref={mobileRef} type="button" className="ss-nav-mobile-toggle" aria-label={openPanel === 'mobile' ? 'Close navigation' : 'Open navigation'} aria-expanded={openPanel === 'mobile'} aria-controls={openPanel === 'mobile' ? 'ss-mobile-menu' : undefined} onClick={() => toggle('mobile')}>
             {openPanel === 'mobile' ? <X size={24} /> : <Menu size={24} />}
           </button>
         </div>

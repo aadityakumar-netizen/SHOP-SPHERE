@@ -1,3 +1,4 @@
+import '../design/purchase.css';
 import React,{useState} from 'react';
 import { AlertCircle, ImageOff, Loader2, RefreshCw, ShieldCheck, Truck } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -7,7 +8,7 @@ import { reviewCartLine } from '../utils/cartCheckout';
 export function PurchaseImage({ product, className='' }) {
   const [failed,setFailed]=useState(null);
   return <div className={`ss-purchase-image ${className}`}>
-    {product.imageUrl && failed !== product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" onError={()=>setFailed(product.imageUrl)}/> : <ImageOff size={25} aria-hidden="true"/>}
+    {product.imageUrl && failed !== product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" decoding="async" onError={()=>setFailed(product.imageUrl)}/> : <ImageOff size={25} aria-hidden="true"/>}
   </div>;
 }
 export function QuoteStatus({ check }) {

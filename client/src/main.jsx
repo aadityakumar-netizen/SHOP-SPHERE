@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { isPreview } from './utils/previewMode';
-import DesignSystemPage from './design/DesignSystemPage';
+import { RouteLoading } from './components/RouteBoundary';
+const DesignSystemPage = lazy(() => import('./design/DesignSystemPage'));
 import './index.css';
 
 const showDesignSystem = (import.meta.env.DEV || isPreview) &&
@@ -10,6 +11,6 @@ const showDesignSystem = (import.meta.env.DEV || isPreview) &&
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    {showDesignSystem ? <DesignSystemPage /> : <App />}
+    {showDesignSystem ? <Suspense fallback={<RouteLoading />}><DesignSystemPage /></Suspense> : <App />}
   </React.StrictMode>
 );

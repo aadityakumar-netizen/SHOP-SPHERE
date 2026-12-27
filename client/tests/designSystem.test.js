@@ -34,7 +34,7 @@ test('store branding has no invented domain suffix and uses the new favicon', ()
 test('design preview is isolated from application providers and uses no API services', () => {
   const entry = read('../src/main.jsx');
   assert.match(entry, /import\.meta\.env\.DEV \|\| isPreview/);
-  assert.match(entry, /showDesignSystem \? <DesignSystemPage \/> : <App \/>/);
+  assert.match(entry, /showDesignSystem \? <Suspense[^>]*fallback=.*<DesignSystemPage \/><\/Suspense> : <App \/>/);
   assert.doesNotMatch(read('../src/design/DesignSystemPage.jsx'), /from ['"].*(context|services)|fetch\(|axios\./);
   assert.match(read('../vite.config.js'), /feat\/ui-ux-redesign/);
 });

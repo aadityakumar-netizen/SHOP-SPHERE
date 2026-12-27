@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import paymentService from '../services/paymentService';
+import { loadRazorpay } from '../utils/loadRazorpay';
 import { orderPresentation,validateGatewayInitialization } from '../utils/orderPresentation';
 
 // A gateway operation belongs to the exact order and signed-in session that
@@ -54,9 +55,10 @@ export default function useOrderPayment(order, ready, refresh){
     try{
       const payment=validateGatewayInitialization(await paymentService.createRazorpayOrder(op.id),order);
       if(!current(op)||!active.current||!sessionMatches(op)){op.settled=true;operation.current=null;return;}
-      if(typeof window.Razorpay!=='function')throw new Error('Razorpay Checkout SDK is not loaded. Check your connection and refresh the page.');
+      const Gateway=await loadRazorpay();
+      if(!current(op)||!active.current||!sessionMatches(op)){op.settled=true;operation.current=null;return;}
       op.phase='modal';
-      const gateway=new window.Razorpay({
+      const gateway=new Gateway({
         key:payment.keyId,amount:payment.amount,currency:payment.currency,
         name:'ShopSphere',description:'Order #'+op.id.slice(-8),order_id:payment.razorpayOrderId,
         config:{display:{hide:[{method:'upi'}],preferences:{show_default_blocks:false},
