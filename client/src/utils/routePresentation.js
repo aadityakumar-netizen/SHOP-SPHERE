@@ -1,4 +1,6 @@
 const titles = {
+  '/flash-sales': 'Flash sales',
+  '/admin/flash-sales': 'Manage flash sales',
   '/kit': 'Smart Kit Builder',
   '/products': 'Browse products',
   '/cart': 'Shopping cart',

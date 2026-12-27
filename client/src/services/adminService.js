@@ -1,6 +1,16 @@
 import api from './api';
 
 export const adminService = {
+  async launchSale(id, settings) {
+    const response = await api.post('/admin/flash-sales/' + id, settings);
+    return response.data;
+  },
+
+  async endSale(id, saleId) {
+    const response = await api.delete('/admin/flash-sales/' + id + '/' + saleId);
+    return response.data;
+  },
+
   /**
    * Fetch admin summary dashboard statistics
    */

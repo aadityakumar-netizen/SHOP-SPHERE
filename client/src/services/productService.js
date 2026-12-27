@@ -1,3 +1,4 @@
+import { saleTimes } from '../utils/flashSale';
 import axios from 'axios';
 import api from './api';
 import { isPreview } from '../utils/previewMode';
@@ -17,7 +18,7 @@ export const productService = {
    */
   async getProducts(params = {}, options = {}) {
     const response = await catalogGet('/products', params, options);
-    return response.data;
+    return saleTimes(response.data);
   },
 
   // Kit recommendations require all pages, including categories with no stock.
@@ -51,7 +52,7 @@ export const productService = {
    */
   async getProductById(idOrSlug, options = {}) {
     const response = await catalogGet(`/products/${encodeURIComponent(idOrSlug)}`, {}, options);
-    return response.data;
+    return saleTimes(response.data);
   },
 
   /**
@@ -59,7 +60,7 @@ export const productService = {
    */
   getCategories: singleFlight(async () => {
     const response = await catalogGet('/products/categories');
-    return response.data;
+    return saleTimes(response.data);
   }),
 };
 

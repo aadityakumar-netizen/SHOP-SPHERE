@@ -12,9 +12,13 @@ import { requireAuth, requireAdmin } from '../middleware/auth.js';
 const router = express.Router();
 
 // Public catalogue routes
-router.get('/', getProducts);
+const authorizeInventory = (req,res,next) => {
+  if (!req.query.includeInactive) return next();
+  return requireAuth(req,res,()=>requireAdmin(req,res,next));
+};
+router.get('/', authorizeInventory, getProducts);
 router.get('/categories', getCategories);
-router.get('/:id', getProductById);
+router.get('/:id', authorizeInventory, getProductById);
 
 // Admin-protected routes (requires authenticated user with admin role)
 router.post('/', requireAuth, requireAdmin, createProduct);

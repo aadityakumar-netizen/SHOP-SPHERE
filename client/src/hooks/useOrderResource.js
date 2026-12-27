@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { projectDeadline } from "../utils/flashSale";
 import orderService from '../services/orderService';
 import { validateOrderPayload } from '../utils/orderPresentation';
 
@@ -21,6 +22,7 @@ export default function useOrderResource(id=null){
       try{
         const response=id?await orderService.getOrderById(id,{signal:controller.signal}):await orderService.getMyOrders({signal:controller.signal});
         const data=validateOrderPayload(response,id);
+        if(id && data?.reservationExpiresAt) data.reservationDeadline=projectDeadline(data.reservationExpiresAt,response.serverTime);
         if(active&&epoch===generation.current)setResult({status:'ready',data,error:null});
       }catch(err){
         if(active&&epoch===generation.current&&!controller.signal.aborted)setResult(previous=>({

@@ -14,7 +14,7 @@ export default async function previewCatalog(req, res) {
   if (typeof path !== 'string' || !/^\/products(?:\/[a-z0-9_-]+)?$/i.test(path)) return res.status(400).end();
   try {
     const { url, headers } = previewBackend(req, path);
-    for (const key of ['category', 'search', 'page', 'sort', 'limit', 'inStockOnly']) {
+    for (const key of ['category', 'search', 'page', 'sort', 'limit', 'inStockOnly', 'flashOnly']) {
       if (query.has(key)) url.searchParams.set(key, query.get(key));
     }
     const { status, data } = await fetchPreviewJson(url, { headers, timeout: 9000 });

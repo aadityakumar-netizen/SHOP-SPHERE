@@ -31,6 +31,7 @@ export const CartProvider = ({ children }) => {
     });
   };
 
+
   const addKit = (picks, catalog) => {
     const updated = mergeKit(cartItems, picks, catalog);
     if (!updated) return false;
@@ -71,14 +72,15 @@ export const CartProvider = ({ children }) => {
 
         if (targetQty > product.stock) {
           message = `Cannot add more. Maximum available stock is ${product.stock}.`;
-          const updated = [...prevItems];
-          updated[existingIndex] = { ...updated[existingIndex], quantity: product.stock };
-          return updated;
+          success = false;
+          return prevItems;
         }
 
         const updated = [...prevItems];
         updated[existingIndex] = {
           ...updated[existingIndex],
+          product: { ...updated[existingIndex].product, stock: product.stock,
+            pricePaise: product.pricePaise, flashSale: product.flashSale },
           quantity: targetQty,
         };
         return updated;
@@ -94,6 +96,7 @@ export const CartProvider = ({ children }) => {
               pricePaise: product.pricePaise,
               stock: product.stock,
               slug: product.slug,
+              flashSale: product.flashSale,
               category: product.category,
             },
             quantity: safeQty,

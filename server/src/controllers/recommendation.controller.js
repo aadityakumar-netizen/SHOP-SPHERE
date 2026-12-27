@@ -1,9 +1,11 @@
+import { quoteProduct } from '../services/flashSale.service.js';
 ﻿import {
   createGuestSessionToken,
   setGuestSessionCookie,
   clearGuestSessionCookie,
 } from '../utils/guestSession.js';
 import {
+  hydrateLiveItems,
   getPersonalizedRecommendations,
   getSimilarProducts,
   getFrequentlyBoughtTogether,
@@ -14,6 +16,12 @@ import {
   getPreferences,
   updatePreferences,
 } from '../services/recommendations/recommendation.service.js';
+
+async function liveQuote(data, includeUnavailable = false) {
+  const items = await hydrateLiveItems(data.items, includeUnavailable);
+  const now = new Date();
+  return { ...data, serverTime: now, items:items.map(entry => ({...entry,product:quoteProduct(entry.product,now)})) };
+}
 
 function parseExcludeIds(raw) {
   if (!raw || typeof raw !== 'string') return [];
@@ -58,7 +66,7 @@ export async function getPersonalized(req, res) {
       context,
     });
     res.setHeader('Cache-Control', 'private, no-store');
-    return res.status(200).json({ success: true, ...data });
+    return res.status(200).json({ success: true, ...await liveQuote(data) });
   } catch (error) {
     console.error('[RECOMMENDATIONS] getPersonalized failed safely:', error.message);
     return res.status(200).json({
@@ -84,7 +92,7 @@ export async function getSimilar(req, res) {
       success: true,
       anchorProductId: data.anchorProductId,
       basis: data.basis,
-      items: data.items,
+      ...await liveQuote({items:data.items}),
     });
   } catch (error) {
     console.error('[RECOMMENDATIONS] getSimilar failed safely:', error.message);
@@ -106,7 +114,7 @@ export async function getFBT(req, res) {
       anchorProductId: data.anchorProductId,
       basis: data.basis,
       supportCount: data.supportCount,
-      items: data.items,
+      ...await liveQuote({items:data.items}),
     });
   } catch (error) {
     console.error('[RECOMMENDATIONS] getFBT failed safely:', error.message);
@@ -123,7 +131,7 @@ export async function getTrending(req, res) {
       limit: req.query.limit,
       days: req.query.days,
     });
-    return res.status(200).json({ success: true, ...data });
+    return res.status(200).json({ success: true, ...await liveQuote(data) });
   } catch (error) {
     console.error('[RECOMMENDATIONS] getTrending failed safely:', error.message);
     return res.status(200).json({ success: true, items: [], basis: 'degraded_fallback' });
@@ -141,7 +149,7 @@ export async function getRecent(req, res) {
       guestId: req.guestId,
       limit: req.query.limit,
     });
-    return res.status(200).json({ success: true, ...data });
+    return res.status(200).json({ success: true, ...await liveQuote(data, true) });
   } catch (error) {
     console.error('[RECOMMENDATIONS] getRecent failed safely:', error.message);
     return res.status(200).json({ success: true, items: [] });

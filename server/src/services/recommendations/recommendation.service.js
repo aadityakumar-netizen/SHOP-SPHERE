@@ -72,7 +72,7 @@ class ScopedMicroCache {
 export const recommendationCache = new ScopedMicroCache();
 
 const PRODUCT_PROJECTION =
-  'name slug description category brand tags attributes pricePaise imageUrl stock isActive rating numReviews createdAt';
+  'name slug description category brand tags attributes pricePaise imageUrl stock isActive rating numReviews createdAt flashSale';
 
 export function invalidateActorCache({ userId = null, guestId = null }) {
   if (userId) recommendationCache.invalidatePrefix(`u:${String(userId)}:`);
@@ -102,7 +102,7 @@ function formatRecommendationItem(entry) {
  * Hydrate cached recommendation entries with live MongoDB Product documents so
  * price changes, stockouts, or product deactivations are reflected immediately.
  */
-async function hydrateLiveItems(items) {
+export async function hydrateLiveItems(items, includeUnavailable = false) {
   if (!Array.isArray(items) || items.length === 0) return [];
   const ids = items
     .map((entry) => entry?.product?._id || entry?.productId)
@@ -112,7 +112,7 @@ async function hydrateLiveItems(items) {
   const liveProducts = await Product.find({
     _id: { $in: ids },
     isActive: true,
-    stock: { $gt: 0 },
+    ...(!includeUnavailable && { stock: { $gt: 0 } }),
   })
     .select(PRODUCT_PROJECTION)
     .lean();

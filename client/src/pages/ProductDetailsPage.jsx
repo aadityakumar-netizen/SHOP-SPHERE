@@ -1,4 +1,5 @@
 import '../design/product-details.css';
+import { SaleLabel, useFlashRefresh } from "../components/FlashSale";
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import productService from '../services/productService';
@@ -86,6 +87,7 @@ function ProductContent({ id }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [retry, setRetry] = useState(0);
+  const silent = useRef(false);
   const [requested, setRequested] = useState(1);
   const [notice, setNotice] = useState(null);
   const [similarItems, setSimilarItems] = useState([]);
@@ -102,7 +104,8 @@ function ProductContent({ id }) {
   useEffect(() => {
     let current = true;
     const controller = new AbortController();
-    setLoading(true); setError(null); setProduct(null);
+    if (!silent.current) { setLoading(true); setProduct(null); }
+    silent.current = false; setError(null);
     productService.getProductById(id, { signal: controller.signal })
       .then(data => {
         if (!current) return;
@@ -132,6 +135,8 @@ function ProductContent({ id }) {
     });
     return () => { current = false; };
   }, [product?._id, recRetry]);
+
+  useFlashRefresh([product,...similarItems.map(e=>e.product),...fbt.items.map(e=>e.product)], () => { if (!loading) { silent.current = true; setRetry(n=>n+1); setRecRetry(n=>n+1); } }, 60000);
 
   const add = buyNow => {
     if (pending.current || !product || !purchase.canPurchase) return;
@@ -185,7 +190,7 @@ function ProductContent({ id }) {
             {rated && reviewed ? <><Star className="ss-detail-star" fill="currentColor" size={19}/><strong>{product.rating.toFixed(1)}</strong><span>/ 5</span><span className="ss-detail-rating-count">{product.numReviews} {product.numReviews === 1 ? 'rating' : 'ratings'}</span></> : <span>{reviewed ? `${product.numReviews} ratings` : 'No customer ratings yet'}</span>}
           </div>
           <div className="ss-detail-price-row">
-            <div><p className="ss-detail-price">{validPrice ? formatCurrency(product.pricePaise) : 'Price unavailable'}</p>{validPrice && <p className="ss-detail-price-note">Per item · inclusive of taxes</p>}</div>
+            <div><p className="ss-detail-price">{validPrice ? formatCurrency(product.pricePaise) : 'Price unavailable'}</p>{validPrice && <p className="ss-detail-price-note">Per item · inclusive of taxes</p>}<SaleLabel sale={product.flashSale}/></div>
             <span className={`ss-detail-stock ${stock === 0 ? 'ss-detail-stock--out' : stock <= 5 ? 'ss-detail-stock--low' : ''}`}><i/>{stock === 0 ? 'Out of stock' : stock <= 5 ? `Only ${stock} left` : 'In stock'}</span>
           </div>
           <div className="ss-detail-purchase">

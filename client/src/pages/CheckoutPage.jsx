@@ -58,7 +58,7 @@ export default function CheckoutPage(){
       document.getElementById('checkout-'+Object.keys(delivery.errors)[0])?.focus();
       return;
     }
-    const payload=retryPayload.current||checkoutPayload(cartItems,address,method);
+    const payload=retryPayload.current||checkoutPayload(cartItems,address,method,check.quote);
     if(!payload){setError('Review your cart and delivery details before continuing.');return;}
     const key=checkoutKey;
     const wasAttempted=previousAttempt;
@@ -83,7 +83,7 @@ export default function CheckoutPage(){
       if(!err.status||err.status>=500||err.status===408||err.status===429)handleUncertain();
       else{
         // Only reset a first attempt when the server definitively rejected it.
-        const rejectedStock=err.status===409&&err.message==='An item is unavailable or has insufficient stock. Please refresh your cart.';
+        const rejectedStock=err.status===409&&['An item is unavailable or has insufficient stock. Please refresh your cart.','The price changed. Return to your cart and review the new price.'].includes(err.message);
         if(!wasAttempted&&([400,401,403,422].includes(err.status)||rejectedStock)){
           forgetCheckoutAttempt(localStorage,key);setAttempted(false);
         }
@@ -113,6 +113,7 @@ export default function CheckoutPage(){
         </section>
         <section className="ss-purchase-panel" aria-labelledby="payment-title">
           <div className="ss-checkout-section-title"><Wallet size={23}/><div><h2 id="payment-title">Payment method</h2><p>Choose how you want to pay.</p></div></div>
+          {method!=="cod" && check.quote && [...check.quote.lines.values()].some(line=>line.flashSale?.remaining>0) && <p className="text-sm text-brand-800 mb-3">Flash sale orders reserve stock for 15 minutes while payment is pending.</p>}
           <fieldset className="ss-checkout-payment" disabled={loading||retryLocked}>
             <legend className="sr-only">Payment method</legend>
             {paymentOptions.map(({value,title,description,icon:Icon,demo:isDemo},index)=><React.Fragment key={value}>

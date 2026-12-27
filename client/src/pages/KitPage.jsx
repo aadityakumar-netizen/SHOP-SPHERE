@@ -1,4 +1,5 @@
 import '../design/kit.css';
+import { SaleLabel, useFlashRefresh } from "../components/FlashSale";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -33,7 +34,7 @@ function KitRow({ product, color, pinned, alternatives, onPin, onSwap, expanded,
       <div className="ss-kit-product-info">
         <div className="ss-kit-product-meta"><span className="ss-kit-dot" style={{background:color}}/>{category}<Rating product={product}/></div>
         <Link className="ss-kit-product-name" to={'/products/' + encodeURIComponent(product.slug || product._id)}>{name}</Link>
-        <strong>{money(pricePaise)}</strong>
+        <strong>{money(pricePaise)}</strong><SaleLabel sale={product.flashSale}/>
       </div>
       <div className="ss-kit-product-actions">
         <button type="button" aria-pressed={pinned} aria-label={(pinned ? 'Unlock ' : 'Lock ') + category}
@@ -102,6 +103,8 @@ export default function KitPage() {
     refresh(true);
     return () => { active.current = false; request.current?.abort(); busy.current = false; };
   }, []);
+
+  useFlashRefresh(catalog || [], () => { if (!busy.current && loadState === "ready") refresh(); }, 60000);
 
   const choices = useMemo(() => availableProducts(catalog || [], cartItems), [catalog, cartItems]);
   const budget = readBudget(amount);

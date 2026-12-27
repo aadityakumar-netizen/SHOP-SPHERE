@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
-import { changeStatus } from '../services/orderLifecycle.service.js';
+import { changeStatus, releaseExpired } from '../services/orderLifecycle.service.js';
 
 /**
  * @route   GET /api/v1/admin/stats
@@ -11,6 +11,7 @@ import { changeStatus } from '../services/orderLifecycle.service.js';
  */
 export const getAdminStats = async (req, res, next) => {
   try {
+    await releaseExpired();
     const [
       totalOrders,
       paidOrdersRevenue,
@@ -90,6 +91,7 @@ export const getAdminStats = async (req, res, next) => {
  */
 export const getAllOrders = async (req, res, next) => {
   try {
+    await releaseExpired();
     const { orderStatus, paymentStatus, page = 1, limit = 20 } = req.query;
 
     const query = {};

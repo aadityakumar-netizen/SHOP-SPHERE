@@ -1,3 +1,4 @@
+import { SaleLabel } from "./FlashSale";
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, ShoppingCart, Check, ImageOff } from 'lucide-react';
@@ -47,6 +48,7 @@ export default function ProductCard({ product, recommendationReason = null, pres
       </Link>
       <div className="ss-catalog-card-bottom">
         <strong className="ss-catalog-card-price">{formatCurrency(product.pricePaise)}</strong>
+        {product.flashSale?.remaining > 0 && <div className="col-span-full"><SaleLabel sale={product.flashSale}/></div>}
         <span className={`ss-catalog-card-stock ${isOutOfStock ? 'ss-catalog-card-stock--out' : isLowStock ? 'ss-catalog-card-stock--low' : ''}`}><i aria-hidden="true" />{isOutOfStock ? 'Out of stock' : isLowStock ? `Only ${product.stock} left` : 'In stock'}</span>
         <button type="button" onClick={handleAddToCart} disabled={isOutOfStock || atStockLimit} className="ss-button ss-button--primary ss-catalog-add" aria-label={`${isOutOfStock ? 'Out of stock' : atStockLimit ? 'Stock limit reached' : added ? 'Added to cart' : 'Add to cart'}: ${product.name}`}>
           {added ? <Check size={17}/> : <ShoppingCart size={17}/>}{isOutOfStock ? 'Unavailable' : added ? 'Added to cart' : atStockLimit ? 'Stock limit reached' : 'Add to cart'}
@@ -115,6 +117,7 @@ export default function ProductCard({ product, recommendationReason = null, pres
           </span>
         </div>
 
+        <SaleLabel sale={product.flashSale}/>
         {/* Stock Status */}
         <div className="text-xs">
           {isOutOfStock ? (

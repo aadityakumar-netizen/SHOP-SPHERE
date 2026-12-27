@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { FlashShelf, useFlashRefresh } from '../components/FlashSale';
 import ProductCard from '../components/ProductCard';
 import ProductCardSkeleton from '../components/ProductCardSkeleton';
 import RecommendationSection from '../components/RecommendationSection';
@@ -26,6 +27,7 @@ export default function HomePage() {
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoryError, setCategoryError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [saleRevision, setSaleRevision] = useState(0);
   const { isAuthenticated } = useAuth();
   const { revision, personalizationEnabled, getActorContext, clearHistory } = useRecommendations();
   const [personalized, setPersonalized] = useState({ items: [], personalized: false, personalizationEnabled: true });
@@ -68,7 +70,7 @@ export default function HomePage() {
       if (!cancelled) { setProducts([]); setCatalogError(true); }
     }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; controller.abort(); };
-  }, [selectedCategory, retry]);
+  }, [selectedCategory, retry, saleRevision]);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,7 +99,9 @@ export default function HomePage() {
     }
     loadRecommendations();
     return () => { cancelled = true; };
-  }, [revision, getActorContext]);
+  }, [revision, getActorContext, saleRevision]);
+
+  useFlashRefresh([...products,...personalized.items.map(e=>e.product),...trending.items.map(e=>e.product),...recentlyViewed.map(e=>e.product)], () => setSaleRevision(n=>n+1));
 
   const handleClearRecent = async () => {
     setClearingRecent(true);
@@ -132,6 +136,8 @@ export default function HomePage() {
           <Link to={`/kit?budget=${budget}`} className="ss-button ss-button--primary ss-home-kit-button">Build my kit <ArrowRight size={18} /></Link>
         </section>
       </div>
+
+      <FlashShelf compact onChange={() => setSaleRevision(n=>n+1)} />
 
       <section aria-labelledby="categories-title" className="ss-home-section">
         <div className="ss-home-section-head"><h2 id="categories-title">Explore by category</h2><Link to="/products" className="ss-home-text-link">All categories <ArrowUpRight size={17} /></Link></div>

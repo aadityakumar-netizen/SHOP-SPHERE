@@ -4,6 +4,7 @@ import { useCart } from '../context/CartContext';
 import { formatCurrency } from '../utils/formatters';
 import { buildCartExclusionIds } from '../utils/recommendationHelpers';
 import { checkoutWasAttempted, forgetCheckoutAttempt, reviewCartLine } from '../utils/cartCheckout';
+import { SaleLabel } from "../components/FlashSale";
 import useCartQuote from '../hooks/useCartQuote';
 import PurchaseSummary,{PurchaseImage,QuoteStatus} from '../components/PurchaseSummary';
 import RecommendationSection from '../components/RecommendationSection';
@@ -70,6 +71,7 @@ export default function CartPage() {
                   <div className="ss-cart-line-price"><strong>{line.lineTotalPaise === null?'Unavailable':formatCurrency(line.lineTotalPaise)}</strong>{!line.missing&&<small>{formatCurrency(line.pricePaise)} each</small>}</div>
                 </div>
                 <div className={`ss-cart-stock ${line.missing||line.insufficient||line.stockConfirmed&&line.stock===0?'ss-cart-stock--error':line.stockConfirmed?'ss-cart-stock--verified':''}`}><i/>{stockText}</div>
+                <SaleLabel sale={line.live?.flashSale}/>
                 {line.priceChanged && <p className="ss-cart-price-change">Price updated from {formatCurrency(product.pricePaise)} to {formatCurrency(line.pricePaise)}.</p>}
                 <div className="ss-cart-controls">
                   <div className="ss-purchase-stepper" role="group" aria-label={`Quantity for ${product.name}`}>

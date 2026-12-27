@@ -35,6 +35,7 @@ const orderItemSchema = new mongoose.Schema(
         message: '{VALUE} is not an integer price in paise',
       },
     },
+    flashSaleId: mongoose.Schema.Types.ObjectId,
     lineTotalPaise: {
       type: Number,
       required: true,
@@ -92,6 +93,9 @@ const orderSchema = new mongoose.Schema(
       required: [true, 'User reference is required'],
       index: true,
     },
+    // Indexed for bounded cleanup. A TTL index would delete the order without
+    // returning stock and would also lose the checkout replay key.
+    reservationExpiresAt: { type: Date, index: true, sparse: true },
     checkoutKey: { type: String, select: false, immutable: true },
     orderItems: {
       type: [orderItemSchema],
