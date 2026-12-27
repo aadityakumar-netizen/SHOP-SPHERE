@@ -2,6 +2,7 @@ import '../design/catalog.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import productService from '../services/productService';
+import { useFlashRefresh } from "../components/FlashSale";
 import ProductCard from '../components/ProductCard';
 import ProductCardSkeleton from '../components/ProductCardSkeleton';
 import ProductFilters from '../components/ProductFilters';
@@ -73,6 +74,8 @@ export default function CatalogPage() {
     }, 180);
     return () => { current = false; clearTimeout(timer); controller.abort(); };
   }, [search,category,sort,stock,min,max,rating,page,retry,requestKey]);
+
+  useFlashRefresh(products, () => { if (!loading) setRetry(n=>n+1); }, 60000);
 
   const change = (patch, { replace = false, keepPage = false } = {}) => {
     setSearchParams(previous => writeCatalogState({ ...readCatalogState(previous), ...patch, ...(!keepPage ? { page:1 } : {}) }), { replace });

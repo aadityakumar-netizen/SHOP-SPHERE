@@ -6,7 +6,7 @@ import { useOptionalRecommendations } from '../context/RecommendationContext';
 import productService from '../services/productService';
 import { BrandLogo } from '../design/primitives';
 import { buildStoreSearch } from '../utils/storeNavigation';
-import { Layers, ShoppingBag, User, LogOut, Shield, ChevronDown, Search, Package, Menu, X, ArrowUpRight } from 'lucide-react';
+import { Layers, ShoppingBag, User, LogOut, Shield, ChevronDown, Search, Package, Menu, X, ArrowUpRight, Zap } from 'lucide-react';
 
 export default function Navbar() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
@@ -99,11 +99,12 @@ export default function Navbar() {
           <NavLink to="/" end>Home</NavLink>
           <div className="ss-nav-popover-wrap">
             <button ref={shopRef} type="button" aria-expanded={openPanel === 'shop'} aria-controls={openPanel === 'shop' ? 'ss-shop-menu' : undefined}
-              className={location.pathname.startsWith('/products') ? 'ss-nav-active' : ''} onClick={() => toggle('shop')}>
+              className={(location.pathname.startsWith('/products') || location.pathname === '/flash-sales') ? 'ss-nav-active' : ''} onClick={() => toggle('shop')}>
               Shop <ChevronDown size={15} />
             </button>
             {openPanel === 'shop' && <div className="ss-nav-panel ss-nav-shop-panel" id="ss-shop-menu">
               <Link to="/products"><ShoppingBag size={17} /> All products <ArrowUpRight size={15} className="ml-auto" /></Link>
+              <Link to="/flash-sales"><Zap size={17}/> Flash sales</Link>
               {categories.map(cat => <Link key={cat} to={categoryUrl(cat)}>{cat}</Link>)}
             </div>}
           </div>
@@ -135,7 +136,7 @@ export default function Navbar() {
       {openPanel === 'mobile' && <nav className="ss-mobile-panel" id="ss-mobile-menu" aria-label="Mobile navigation">
         <div className="ss-mobile-grid max-w-7xl mx-auto px-4">
           <div className="ss-mobile-links">
-            <Link to="/">Home</Link><Link to="/products">All products</Link><Link to="/kit"><Layers size={17} /> Kit Builder</Link>
+            <Link to="/">Home</Link><Link to="/products">All products</Link><Link to="/kit"><Layers size={17} /> Kit Builder</Link><Link to="/flash-sales"><Zap size={17}/> Flash sales</Link>
             {categories.map(cat => <Link key={cat} to={categoryUrl(cat)}>{cat}</Link>)}
           </div>
           <div className="ss-mobile-links ss-mobile-account">{accountLinks()}</div>

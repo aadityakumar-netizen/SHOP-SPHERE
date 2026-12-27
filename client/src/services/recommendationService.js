@@ -1,4 +1,5 @@
 ﻿import axios from 'axios';
+import { saleTimes } from '../utils/flashSale';
 import api from './api';
 import { isPreview } from '../utils/previewMode';
 import { shouldSendGuestHeader, sanitizeClientEvent } from '../utils/recommendationHelpers';
@@ -23,7 +24,7 @@ async function recRequest({ method = 'GET', subPath, params = {}, data, headers 
       headers: { ...authHeaders, ...headers },
       timeout: 13000,
     });
-    return response.data;
+    return saleTimes(response.data);
   }
 
   const response = await api.request({
@@ -34,7 +35,7 @@ async function recRequest({ method = 'GET', subPath, params = {}, data, headers 
     headers,
     timeout: 10000,
   });
-  return response.data;
+  return saleTimes(response.data);
 }
 
 export const recommendationService = {

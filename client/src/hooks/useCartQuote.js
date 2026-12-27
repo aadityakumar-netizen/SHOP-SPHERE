@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useFlashRefresh } from "../components/FlashSale";
 import orderService from '../services/orderService';
 import { cartRequest, parseCartQuote } from '../utils/cartCheckout';
 
@@ -29,5 +30,6 @@ export default function useCartQuote(items) {
   },[key,currentKey]);
   const state = request === null ? {status:'invalid',quote:null} : !request.length ? {status:'empty',quote:null} :
     result?.key === currentKey ? result : {status:'loading',quote:null};
+  useFlashRefresh(result?.quote ? [...result.quote.lines.values()] : [], () => { if (state.status === "ready") setRevision(n=>n+1); });
   return {...state,refresh:()=>setRevision(n=>n+1)};
 }

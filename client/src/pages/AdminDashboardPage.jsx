@@ -197,7 +197,7 @@ function AdminDashboard(){
       </aside>
       <div className="ss-admin-content">
         <header className="ss-admin-page-heading"><div><h1>{tab==='overview'?'Store overview':tab==='products'?'Inventory & products':'Customer orders'}</h1><p>{tab==='overview'?'Monitor store operations and recorded business performance.':tab==='products'?'Manage catalogue visibility, prices and stock.':'Review purchases and manage fulfillment.'}</p></div>
-          <Button variant="secondary" disabled={busy||resource.status==='loading'} onClick={refresh}><RefreshCw size={17} className={resource.status==='loading'?'animate-spin':''}/> Refresh</Button></header>
+          <div className="flex flex-wrap items-center gap-2"><Link className="ss-button ss-button--primary" to="/admin/flash-sales">Flash sales</Link><Button variant="secondary" disabled={busy||resource.status==='loading'} onClick={refresh}><RefreshCw size={17} className={resource.status==='loading'?'animate-spin':''}/> Refresh</Button></div></header>
         {feedback&&<Message type={feedback.type} onDismiss={()=>setFeedback(null)}>{feedback.message}</Message>}
         {tab==='overview'&&<ResourcePanel resource={stats} label="dashboard metrics">{data=><Overview stats={data} activity={activity} openOrders={openOrders} openInventory={openInventory}/>}</ResourcePanel>}
         {tab==='products'&&<>

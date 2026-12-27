@@ -1,3 +1,4 @@
+import { Countdown } from "../components/FlashSale";
 import React from 'react';
 import { Link,useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock, CreditCard, Loader2, MapPin, Package, Printer, RefreshCw, ShieldCheck, ShoppingBag, Truck, Wallet, XCircle } from 'lucide-react';
@@ -98,6 +99,7 @@ function OrderDetails({id}){
     {!order?(status==='error'?<OrderError detail error={error} refresh={refresh}/>:<OrderLoading label="Loading your order…"/>):<>
       {status==='error'&&<OrderMessage tone="warning" role="alert"><strong>Couldn't refresh order</strong><p>Showing the last loaded details. Payment and printing are disabled until the status is refreshed.</p></OrderMessage>}
       <OrderOverview order={order} view={view}/>
+      {order.reservationDeadline && !view.cancelled && !view.paid && !view.demoComplete && <OrderMessage tone="warning"><strong>Flash sale reservation: <Countdown deadline={order.reservationDeadline} onEnd={refresh}/></strong><p>Complete payment before the reservation expires. Expired unpaid stock can be released automatically on the next request.</p></OrderMessage>}
       <div className="ss-purchase-layout ss-order-detail-layout">
         <div className="ss-order-detail-main">
           <section className="ss-purchase-panel ss-order-progress" aria-labelledby="order-progress-title">

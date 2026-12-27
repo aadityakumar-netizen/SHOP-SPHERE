@@ -1,3 +1,4 @@
+import { launchSale, endSale } from '../controllers/flashSale.controller.js';
 import express from 'express';
 import {
   getAdminStats,
@@ -11,6 +12,9 @@ const router = express.Router();
 // Enforce both authentication and administrator authorization for all routes
 router.use(requireAuth);
 router.use(requireAdmin);
+
+router.post('/flash-sales/:id', launchSale);
+router.delete('/flash-sales/:id/:saleId', endSale);
 
 // Dashboard stats
 router.get('/stats', getAdminStats);

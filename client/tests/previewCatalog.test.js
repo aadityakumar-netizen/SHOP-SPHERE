@@ -21,7 +21,7 @@ test('preview handler accepts only public catalog reads and sends only the previ
   });
   const req = {
     method: 'GET', headers: { authorization: 'private', cookie: 'private', 'x-vercel-oidc-token': 'fixture.oidc.token', 'x-vercel-trusted-oidc-idp-token': 'caller.supplied.token' },
-    url: '/api/preview-catalog?path=/products&includeInactive=true&limit=50',
+    url: '/api/preview-catalog?path=/products&includeInactive=true&limit=50&flashOnly=true',
   };
   process.env.VERCEL_ENV = 'production';
   const off = response();
@@ -38,7 +38,7 @@ test('preview handler accepts only public catalog reads and sends only the previ
   await previewCatalog(req, res);
   assert.equal(res.code, 200);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, 'https://shopsphere-backend-git-fe-a9dda7-adityahorizon04-2959s-projects.vercel.app/api/v1/products?limit=50');
+  assert.equal(calls[0].url, 'https://shopsphere-backend-git-fe-a9dda7-adityahorizon04-2959s-projects.vercel.app/api/v1/products?limit=50&flashOnly=true');
   assert.deepEqual(calls[0].config.headers, { Accept: 'application/json', 'x-vercel-trusted-oidc-idp-token': 'fixture.oidc.token' });
   assert.equal(calls[0].config.redirect, 'error');
   assert.equal(calls[0].config.cache, 'no-store');

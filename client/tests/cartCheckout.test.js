@@ -21,3 +21,9 @@ test('delivery validates mandatory fields, phone and PIN and trims',()=>{assert.
 test('checkout supports existing payment choices and sends no pricing or card data',()=>{for(const method of ['razorpay','cod','demo-card','demo-netbanking','demo-wallet']){const p=checkoutPayload([item()],address,method);assert.deepEqual(p.items,req);assert.equal(p.paymentMethod,method.startsWith('demo-')?'demo':method);assert.equal(p.demoPaymentMethod,method.startsWith('demo-')?method.slice(5):undefined);assert.equal(p.shippingAddress.fullName,'Test Person');}assert.equal(checkoutPayload([item()],address,'anything'),null);});
 test('retry reference persists without PII and only matching reference clears',()=>{const values=new Map();const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};markCheckoutAttempt(storage,'opaque-key');assert.deepEqual([...values],[[ATTEMPT_STORAGE_KEY,'opaque-key']]);assert.equal(checkoutWasAttempted(storage,'opaque-key'),true);forgetCheckoutAttempt(storage,'different-key');assert.equal(values.size,1);forgetCheckoutAttempt(storage,'opaque-key');assert.equal(values.size,0);});
 test('blocked storage does not crash retry helpers',()=>{const storage={getItem(){throw Error()},setItem(){throw Error()}};assert.equal(checkoutWasAttempted(storage,'key'),false);markCheckoutAttempt(storage,'key');forgetCheckoutAttempt(storage,'key');});
+test('verified checkout includes the server-quoted price as a precondition',()=>{
+  const quote=parseCartQuote(response(8,7500),req);
+  const payload=checkoutPayload([item()],address,'cod',quote);
+  assert.deepEqual(payload.items,[{productId:id,quantity:2,expectedPricePaise:7500}]);
+  assert.equal(item().product.pricePaise,10000);
+});

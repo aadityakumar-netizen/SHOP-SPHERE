@@ -18,6 +18,7 @@ export async function settlePayment(order, paymentId, signature, session) {
     },
     [{ $set: {
       paymentStatus: 'paid',
+      reservationExpiresAt: '$$REMOVE',
       paidAt: '$$NOW',
       razorpayPaymentId: { $literal: paymentId },
       ...(signature && { razorpaySignature: { $literal: signature } }),

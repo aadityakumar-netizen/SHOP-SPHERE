@@ -1,10 +1,11 @@
+import { saleTimes } from './flashSale.js';
 const ID = /^[a-f0-9]{24}$/i;
 const integer = value => Number.isSafeInteger(value) && value >= 0;
 export const PAYMENT_METHODS = ['razorpay','cod','demo-card','demo-netbanking','demo-wallet'];
 export const ADDRESS_FIELDS = ['fullName','phone','street','city','state','postalCode'];
 export const ATTEMPT_STORAGE_KEY = 'shopsphere_checkout_attempt';
 
-// The server validates and aggregates this exact shape; never send client prices.
+// The server validates and aggregates this exact shape; quote checks are added only at checkout.
 export function cartRequest(items) {
   if (!Array.isArray(items)) return null;
   const seen = new Set();
@@ -23,6 +24,7 @@ export function cartRequest(items) {
 export function parseCartQuote(response, request) {
   if (!Array.isArray(request) || !Array.isArray(response?.items) || !Array.isArray(response.stockErrors) ||
       typeof response.isValid !== 'boolean' || response.success !== response.isValid) throw new Error('Invalid cart verification response.');
+  saleTimes(response);
   const expected = new Map(request.map(entry => [entry.productId,entry.quantity]));
   const lines = new Map(), errors = new Set();
   let subtotal = 0;
@@ -41,7 +43,7 @@ export function parseCartQuote(response, request) {
         errors.has(id) === entry.isStockSufficient) throw new Error('Invalid cart verification response.');
     subtotal += entry.lineTotalPaise;
     if (!integer(subtotal)) throw new Error('Invalid cart verification response.');
-    lines.set(id,{ id,pricePaise:product.pricePaise,stock:product.stock,name:product.name,imageUrl:product.imageUrl,quantity:entry.quantity,lineTotalPaise:entry.lineTotalPaise });
+    lines.set(id,{ id,pricePaise:product.pricePaise,stock:product.stock,name:product.name,imageUrl:product.imageUrl,quantity:entry.quantity,lineTotalPaise:entry.lineTotalPaise, ...(product.flashSale && {flashSale:product.flashSale}) });
   }
   for (const id of expected.keys()) if (!lines.has(id) && !errors.has(id)) throw new Error('Incomplete cart verification response.');
   if (response.isValid !== (errors.size === 0) || !integer(response.subtotalPaise) || response.subtotalPaise !== subtotal ||
@@ -91,13 +93,13 @@ export function validateDelivery(address) {
   return { address:normalized,errors,valid:Object.keys(errors).length === 0 };
 }
 
-export function checkoutPayload(items, address, method) {
+export function checkoutPayload(items, address, method, quote) {
   const request = cartRequest(items);
   const delivery = validateDelivery(address);
   if (!request?.length || !delivery.valid || !PAYMENT_METHODS.includes(method)) return null;
   const demo = method.startsWith('demo-');
   return { paymentMethod:demo ? 'demo' : method, ...(demo && { demoPaymentMethod:method.slice(5) }),
-    items:request, shippingAddress:delivery.address };
+    items:quote ? request.map(line => ({...line,expectedPricePaise:quote.lines.get(line.productId)?.pricePaise})) : request, shippingAddress:delivery.address };
 }
 
 // Store only the existing opaque checkout reference, never shipping details,
