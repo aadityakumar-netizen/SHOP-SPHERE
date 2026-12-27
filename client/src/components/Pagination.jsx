@@ -1,3 +1,4 @@
+import '../design/catalog.css';
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { paginationItems } from '../utils/catalogDiscovery';

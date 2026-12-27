@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, ShoppingCart, Check, ImageOff } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
@@ -9,6 +9,9 @@ export default function ProductCard({ product, recommendationReason = null, pres
   const { addToCart, cartItems } = useCart();
   const [added, setAdded] = useState(false);
   const [failedImage, setFailedImage] = useState(null);
+  const titleId = useId();
+  const feedbackTimer = useRef(null);
+  useEffect(() => () => clearTimeout(feedbackTimer.current), []);
 
   const isOutOfStock = product.stock === 0;
   const isLowStock = product.stock > 0 && product.stock <= 5;
@@ -19,11 +22,12 @@ export default function ProductCard({ product, recommendationReason = null, pres
   const handleAddToCart = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (isOutOfStock || (catalog && atStockLimit)) return;
+    if (isOutOfStock || atStockLimit) return;
 
     addToCart(product, 1);
     setAdded(true);
-    setTimeout(() => {
+    clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = setTimeout(() => {
       setAdded(false);
     }, 1500);
   };
@@ -36,7 +40,7 @@ export default function ProductCard({ product, recommendationReason = null, pres
         </div>
         <div className="ss-catalog-card-copy">
           <span className="ss-catalog-card-category">{product.category}</span>
-          <h2>{product.name}</h2>
+          <h2 id={titleId}>{product.name}</h2>
           {typeof product.rating === 'number' && product.rating > 0 && <span className="ss-catalog-card-rating"><Star size={15} aria-hidden="true" /><strong>{product.rating.toFixed(1)}</strong>{Boolean(product.numReviews) && <small>({product.numReviews})</small>}</span>}
           {presentation === 'catalog-list' && product.description && <p>{product.description}</p>}
         </div>
@@ -47,6 +51,7 @@ export default function ProductCard({ product, recommendationReason = null, pres
         <button type="button" onClick={handleAddToCart} disabled={isOutOfStock || atStockLimit} className="ss-button ss-button--primary ss-catalog-add" aria-label={`${isOutOfStock ? 'Out of stock' : atStockLimit ? 'Stock limit reached' : added ? 'Added to cart' : 'Add to cart'}: ${product.name}`}>
           {added ? <Check size={17}/> : <ShoppingCart size={17}/>}{isOutOfStock ? 'Unavailable' : added ? 'Added to cart' : atStockLimit ? 'Stock limit reached' : 'Add to cart'}
         </button>
+        <span className="sr-only" role="status">{added ? product.name + ' added to cart.' : ''}</span>
       </div>
     </article>
   );
@@ -59,12 +64,12 @@ export default function ProductCard({ product, recommendationReason = null, pres
         className="block group"
       >
         <div className="aspect-square w-full bg-slate-50 rounded-md overflow-hidden flex items-center justify-center p-3 mb-3 border border-slate-100">
-          <img
+          {product.imageUrl && failedImage !== product.imageUrl ? <img
             src={product.imageUrl}
-            alt={product.name}
+            alt=""
             className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-            loading="lazy"
-          />
+            loading="lazy" decoding="async" onError={() => setFailedImage(product.imageUrl)}
+          /> : <ImageOff size={28} className="text-slate-500" aria-hidden="true" />}
         </div>
 
         {/* Category Tag */}
@@ -73,7 +78,7 @@ export default function ProductCard({ product, recommendationReason = null, pres
         </span>
 
         {/* Product Title */}
-        <h3
+        <h3 id={titleId}
           className="text-sm font-medium text-slate-900 group-hover:text-brand-700 transition-colors line-clamp-2 leading-snug mb-1.5"
           title={product.name}
         >
@@ -127,9 +132,10 @@ export default function ProductCard({ product, recommendationReason = null, pres
         <button
           type="button"
           onClick={handleAddToCart}
-          disabled={isOutOfStock}
+          disabled={isOutOfStock || atStockLimit}
+          aria-describedby={titleId}
           className={`w-full mt-2 py-2 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.99] ${
-            isOutOfStock
+            isOutOfStock || atStockLimit
               ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed shadow-none'
               : added
               ? 'bg-emerald-600 text-white shadow-emerald-200'
@@ -141,8 +147,8 @@ export default function ProductCard({ product, recommendationReason = null, pres
               <Check className="w-3.5 h-3.5 text-white stroke-[2.5]" />
               <span>Added to Cart</span>
             </>
-          ) : isOutOfStock ? (
-            <span>Out of Stock</span>
+          ) : isOutOfStock || atStockLimit ? (
+            <span>{isOutOfStock ? 'Out of Stock' : 'Stock limit reached'}</span>
           ) : (
             <>
               <ShoppingCart className="w-3.5 h-3.5" />
@@ -150,6 +156,7 @@ export default function ProductCard({ product, recommendationReason = null, pres
             </>
           )}
         </button>
+        <span className="sr-only" role="status">{added ? product.name + ' added to cart.' : ''}</span>
       </div>
     </Surface>
   );

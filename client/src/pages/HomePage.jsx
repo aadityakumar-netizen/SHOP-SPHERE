@@ -47,10 +47,11 @@ export default function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
     setCatalogError(false);
     productService.getProducts({ category: selectedCategory === 'all' ? undefined : selectedCategory,
-      limit: 12, sort: 'rating' }).then(data => {
+      limit: 12, sort: 'rating' }, { signal: controller.signal }).then(data => {
       if (cancelled) return;
       const items = Array.isArray(data.products) ? data.products : [];
       setProducts(items);
@@ -66,7 +67,7 @@ export default function HomePage() {
     }).catch(() => {
       if (!cancelled) { setProducts([]); setCatalogError(true); }
     }).finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; controller.abort(); };
   }, [selectedCategory, retry]);
 
   useEffect(() => {
@@ -140,7 +141,7 @@ export default function HomePage() {
             const imageUrl = categoryImages.get(cat);
             const tone = Object.hasOwn(categoryTones, cat) ? categoryTones[cat] : 'mint';
             return <Link className={`ss-home-category ss-home-category--${tone}`} to={`/products?category=${encodeURIComponent(cat)}`} key={cat}>
-              <div className="ss-home-category-art"><Icon size={34} strokeWidth={1.5} aria-hidden="true" />{imageUrl && <img src={imageUrl} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />}</div>
+              <div className="ss-home-category-art"><Icon size={34} strokeWidth={1.5} aria-hidden="true" />{imageUrl && <img src={imageUrl} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.hidden = true; }} />}</div>
               <span>{cat}<ArrowUpRight size={15} /></span>
             </Link>;
           })}

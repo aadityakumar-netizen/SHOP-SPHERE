@@ -1,13 +1,6 @@
 @import './design/tokens.css';
 @import './design/components.css';
 @import './design/storefront.css';
-@import './design/catalog.css';
-@import './design/product-details.css';
-@import './design/purchase.css';
-@import './design/orders.css';
-@import './design/account.css';
-@import './design/kit.css';
-@import './design/admin.css';
 
 @tailwind base;
 @tailwind components;
@@ -43,3 +36,14 @@ header.bg-sphere-navy .bg-white :focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+/* Keep route loading/error states accessible while the navigation stays available. */
+#main-content { scroll-margin-top: 106px; }
+.ss-route-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; min-height: 52vh; text-align: center; padding: 24px;
+  color: rgb(var(--ss-muted));
+}
+.ss-route-state > svg { color: rgb(var(--ss-brand-700)); }
+.ss-route-state h1 { font-size: 1.5rem; color: rgb(var(--ss-navy)); font-weight: 700; }
+.ss-route-state p { max-width: 44ch; }

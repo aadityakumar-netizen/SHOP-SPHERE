@@ -1,3 +1,4 @@
+import '../design/product-details.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import productService from '../services/productService';
@@ -25,7 +26,7 @@ function ProductImage({ product }) {
     <div className="ss-detail-gallery">
       <div className="ss-detail-media">
         {imageAvailable ? <>
-          <img src={product.imageUrl} alt={product.name} onError={() => setFailed(true)} />
+          <img src={product.imageUrl} alt={product.name} fetchPriority="high" decoding="async" onError={() => setFailed(true)} />
           <button ref={trigger} type="button" className="ss-detail-expand" aria-label="Enlarge product image" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
             <Maximize2 size={19} aria-hidden="true" /><span>Enlarge</span>
           </button>
@@ -34,7 +35,7 @@ function ProductImage({ product }) {
       <dialog ref={dialog} className="ss-detail-image-dialog" aria-label={`Image of ${product.name}`} onClose={() => trigger.current?.focus()} onClick={event => { if (event.target === event.currentTarget) close(); }}>
         <div className="ss-detail-dialog-inner">
           <div className="ss-detail-dialog-header"><strong>{product.name}</strong><button type="button" className="ss-detail-icon-button" aria-label="Close image" onClick={close} autoFocus><X size={23}/></button></div>
-          {imageAvailable ? <img src={product.imageUrl} alt={product.name} onError={() => setFailed(true)}/> : <div className="ss-detail-image-empty"><ImageOff size={40}/><span>Product image unavailable</span></div>}
+          {imageAvailable ? <img src={product.imageUrl} alt={product.name} fetchPriority="high" decoding="async" onError={() => setFailed(true)}/> : <div className="ss-detail-image-empty"><ImageOff size={40}/><span>Product image unavailable</span></div>}
         </div>
       </dialog>
     </div>

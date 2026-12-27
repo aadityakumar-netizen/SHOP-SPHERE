@@ -1,3 +1,4 @@
+import '../design/orders.css';
 import React from 'react';
 import { AlertCircle, Check, ChevronRight, Clock, Package, RefreshCw, ShoppingBag, XCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';

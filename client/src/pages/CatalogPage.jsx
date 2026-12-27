@@ -1,3 +1,4 @@
+import '../design/catalog.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import productService from '../services/productService';

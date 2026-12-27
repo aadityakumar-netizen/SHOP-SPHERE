@@ -1,6 +1,7 @@
 import axios from 'axios';
 import api from './api';
 import { isPreview } from '../utils/previewMode';
+import { singleFlight } from '../utils/singleFlight';
 
 function catalogGet(path, params = {}, { signal } = {}) {
   if (isPreview && !params.includeInactive) {
@@ -56,10 +57,10 @@ export const productService = {
   /**
    * Fetch distinct product categories
    */
-  async getCategories() {
+  getCategories: singleFlight(async () => {
     const response = await catalogGet('/products/categories');
     return response.data;
-  },
+  }),
 };
 
 export default productService;

@@ -1,3 +1,4 @@
+import '../design/account.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, ArrowRight, Eye, EyeOff, Layers, Package, ShieldCheck, Loader2, CheckCircle2 } from 'lucide-react';
