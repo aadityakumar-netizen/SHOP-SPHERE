@@ -1,7 +1,7 @@
 export const CATALOG_PAGE_SIZE = 12;
 export const MAX_ADVANCED_RESULTS = 500;
 export const SORT_OPTIONS = [
-  ['newest', 'Newest arrivals'], ['rating', 'Highest rated'], ['price-asc', 'Price: low to high'],
+  ['relevance', 'Best match'], ['newest', 'Newest arrivals'], ['rating', 'Highest rated'], ['price-asc', 'Price: low to high'],
   ['price-desc', 'Price: high to low'], ['name-asc', 'Name: A to Z'],
 ];
 export const PRICE_PRESETS = [
@@ -28,6 +28,7 @@ export function validatePriceRange(min, max) {
 export const DEFAULT_CATALOG_STATE = { search: '', category: 'all', sort: 'newest', stock: false, min: null, max: null, rating: 0, page: 1, view: 'grid' };
 export function readCatalogState(params) {
   const sort = params.get('sort');
+  const search = (params.get('search') || '').slice(0, 120);
   const rating = Number(params.get('rating') || 0);
   const rawPage = params.get('page') || '1';
   const page = /^\d{1,6}$/.test(rawPage) ? Math.min(100000, Math.max(1, Number(rawPage))) : 1;
@@ -36,8 +37,8 @@ export function readCatalogState(params) {
   if (min != null && max != null && min > max) [min, max] = [null, null];
   const requestedCategory = (params.get('category') || 'all').slice(0, 200).trim();
   return {
-    search: (params.get('search') || '').slice(0, 120), category: !requestedCategory || requestedCategory.toLowerCase() === 'all' ? 'all' : requestedCategory,
-    sort: SORT_OPTIONS.some(([value]) => value === sort) ? sort : 'newest',
+    search, category: !requestedCategory || requestedCategory.toLowerCase() === 'all' ? 'all' : requestedCategory,
+    sort: SORT_OPTIONS.some(([value]) => value === sort) && (sort !== 'relevance' || search.trim()) ? sort : search.trim() ? 'relevance' : 'newest',
     stock: params.get('inStock') === 'true', min, max, rating: RATING_OPTIONS.includes(rating) ? rating : 0,
     page, view: params.get('view') === 'list' ? 'list' : 'grid',
   };
@@ -46,7 +47,7 @@ export function writeCatalogState(state) {
   const params = new URLSearchParams();
   if (state.search) params.set('search', state.search);
   if (state.category && state.category !== 'all') params.set('category', state.category);
-  if (state.sort !== 'newest') params.set('sort', state.sort);
+  if (state.sort !== (state.search.trim() ? 'relevance' : 'newest') && (state.sort !== 'relevance' || state.search.trim())) params.set('sort', state.sort);
   if (state.stock) params.set('inStock', 'true');
   if (state.min != null) params.set('minPrice', priceInput(state.min));
   if (state.max != null) params.set('maxPrice', priceInput(state.max));
@@ -61,7 +62,8 @@ export const filterCount = state => Number(Boolean(state.search.trim())) + Numbe
 const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function serverCatalogParams(state) {
   return { search: state.search.trim() ? escapeRegex(state.search.trim()) : undefined,
-    category: state.category === 'all' ? undefined : escapeRegex(state.category), sort: state.sort, inStockOnly: state.stock };
+    category: state.category === 'all' ? undefined : escapeRegex(state.category), sort: state.sort, inStockOnly: state.stock,
+    ...(state.search.trim() ? { searchMode: 'smart' } : {}) };
 }
 export class NarrowCatalogError extends Error {
   constructor() { super(`More than ${MAX_ADVANCED_RESULTS} products match. Choose a category or search term before using price or rating filters.`); this.name = 'NarrowCatalogError'; }
@@ -78,7 +80,7 @@ export async function loadDiscoveryPage(getProducts, state, signal) {
   // The existing backend sorts by only one field. Name ordering avoids the
   // frequent equal-rating and equal-timestamp boundaries of a bulk fetch.
   // Sort the complete candidate set locally with a deterministic ID fallback.
-  const base = serverCatalogParams(advanced ? { ...state, sort: 'name-asc' } : state);
+  const base = serverCatalogParams(advanced ? { ...state, sort: state.sort === 'relevance' && state.search.trim() ? 'relevance' : 'name-asc' } : state);
   const fetchPage = async (page, limit) => {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const data = await getProducts({ ...base, page, limit }, { signal });
@@ -120,7 +122,7 @@ export async function loadDiscoveryPage(getProducts, state, signal) {
     'price-desc': (a,b) => b.pricePaise - a.pricePaise,
     'name-asc': (a,b) => compareText(a.name || '',b.name || ''),
   }[state.sort] || (() => 0);
-  matches.sort((a,b) => compare(a,b) || compareText(a._id,b._id));
+  if (state.sort !== 'relevance') matches.sort((a,b) => compare(a,b) || compareText(a._id,b._id));
   const start = (state.page - 1) * CATALOG_PAGE_SIZE;
   return { products: matches.slice(start, start + CATALOG_PAGE_SIZE), totalProducts: matches.length,
     totalPages: Math.max(1, Math.ceil(matches.length / CATALOG_PAGE_SIZE)) };

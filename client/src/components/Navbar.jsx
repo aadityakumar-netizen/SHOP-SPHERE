@@ -5,7 +5,9 @@ import { useCart } from '../context/CartContext';
 import { useOptionalRecommendations } from '../context/RecommendationContext';
 import productService from '../services/productService';
 import { BrandLogo } from '../design/primitives';
-import { buildStoreSearch } from '../utils/storeNavigation';
+import { buildStoreSearch, parseShoppingQuery } from '../utils/storeNavigation';
+import { serverCatalogParams, DEFAULT_CATALOG_STATE } from '../utils/catalogDiscovery';
+import { formatCurrency } from '../utils/formatters';
 import { Layers, ShoppingBag, User, LogOut, Shield, ChevronDown, Search, Package, Menu, X, ArrowUpRight, Zap } from 'lucide-react';
 
 export default function Navbar() {
@@ -18,7 +20,14 @@ export default function Navbar() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [categories, setCategories] = useState([]);
   const [openPanel, setOpenPanel] = useState(null);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [suggestions, setSuggestions] = useState([]);
+  const [suggestStatus, setSuggestStatus] = useState('idle');
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  const [recent, setRecent] = useState([]);
+  const searchRef = useRef(null);
   const navRef = useRef(null);
+  useEffect(() => { setRecent([]); }, [user?._id, user?.id, isAuthenticated]);
   const shopRef = useRef(null);
   const accountRef = useRef(null);
   const mobileRef = useRef(null);
@@ -41,11 +50,13 @@ export default function Navbar() {
       setSelectedCategory('all');
     }
     setOpenPanel(null);
+    setSuggestOpen(false);
   }, [location]);
 
   useEffect(() => {
     function outside(event) {
       if (!navRef.current?.contains(event.target)) setOpenPanel(null);
+      if (!searchRef.current?.contains(event.target)) setSuggestOpen(false);
     }
     function escape(event) {
       if (event.key !== 'Escape' || !openPanel) return;
@@ -60,13 +71,62 @@ export default function Navbar() {
     };
   }, [openPanel]);
 
+  useEffect(() => {
+    setSuggestions([]);
+    setActiveSuggestion(-1);
+    const { terms, min, max } = parseShoppingQuery(searchQuery);
+    if (!suggestOpen || terms.length < 2) { setSuggestStatus('idle'); return; }
+    const controller = new AbortController();
+    setSuggestStatus('loading');
+    const timer = setTimeout(async () => {
+      try {
+        const data = await productService.getProducts({
+          ...serverCatalogParams({...DEFAULT_CATALOG_STATE,search:terms,category:selectedCategory,sort:'relevance',stock:true}),
+          page:1,limit:12
+        }, {signal:controller.signal});
+        if (controller.signal.aborted) return;
+        setSuggestions((Array.isArray(data.products)?data.products:[]).filter(p=>
+          (min==null||p.pricePaise>=min)&&(max==null||p.pricePaise<=max)).slice(0,5));
+        setSuggestStatus('ready');
+      } catch {
+        if (!controller.signal.aborted) setSuggestStatus('unavailable');
+      }
+    }, 300);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [searchQuery,selectedCategory,suggestOpen]);
+
   const toggle = panel => setOpenPanel(current => current === panel ? null : panel);
-  const handleSearchSubmit = e => {
-    e.preventDefault();
-    const { url, event } = buildStoreSearch(searchQuery, selectedCategory);
+  const submitQuery = (query) => {
+    const { url, event } = buildStoreSearch(query, selectedCategory);
+    // Recent entries are local to this mounted navbar; no persistent history.
+    // Keep only short, simple shopping queries, not email/phone/URL input.
+    const term = query.trim();
+    if (term.length >= 2 && term.length <= 80 && /^[\p{L}\p{N} ,₹.-]+$/u.test(term) && !/\d{7,}|(?:https?|www)[. :/]/i.test(term)) {
+      setRecent(previous=>[term,...previous.filter(value=>value!==term)].slice(0,5));
+    }
     if (event && recommendations?.trackEvent) recommendations.trackEvent(event);
     setOpenPanel(null);
+    setSuggestOpen(false);
     navigate(url);
+  };
+  const chooseProduct = product => {
+    setSuggestOpen(false);
+    navigate('/products/'+encodeURIComponent(product.slug || product._id));
+  };
+  const handleSearchSubmit = e => {
+    e.preventDefault();
+    submitQuery(searchQuery);
+  };
+  const handleSearchKey = e => {
+    if (e.key==='Escape' && suggestOpen) { e.preventDefault(); setSuggestOpen(false); setActiveSuggestion(-1); }
+    if (e.key==='Enter' && suggestOpen && activeSuggestion>=0 && suggestions[activeSuggestion]) {
+      e.preventDefault(); chooseProduct(suggestions[activeSuggestion]);
+    }
+    if (e.key==='ArrowDown' || e.key==='ArrowUp') {
+      e.preventDefault();
+      setSuggestOpen(true);
+      if (suggestions.length) setActiveSuggestion(index=>e.key==='ArrowDown'?(index+1)%suggestions.length:index<=0?suggestions.length-1:index-1);
+    }
   };
   const handleLogout = () => {
     logout();
@@ -110,14 +170,34 @@ export default function Navbar() {
           </div>
           <NavLink to="/kit" className="ss-nav-kit"><Layers size={17} /> Kit Builder</NavLink>
         </nav>
-        <form onSubmit={handleSearchSubmit} className="ss-nav-search" role="search" aria-label="Search products">
+        <form ref={searchRef} onSubmit={handleSearchSubmit} className="ss-nav-search" role="search" aria-label="Search products" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget)) setSuggestOpen(false);}}>
           <Search size={19} aria-hidden="true" />
-          <input type="search" aria-label="Search products" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Find your next upgrade" />
-          <select value={selectedCategory} onChange={e => setSelectedCategory(e.target.value)} aria-label="Search category">
+          <input type="search" aria-label="Search products" value={searchQuery} maxLength={120}
+            autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={suggestOpen&&suggestions.length>0}
+            aria-controls={suggestOpen&&suggestions.length?'ss-search-options':undefined}
+            aria-activedescendant={suggestOpen&&activeSuggestion>=0&&suggestions[activeSuggestion]?'ss-search-option-'+activeSuggestion:undefined}
+            onFocus={()=>{setOpenPanel(null);setSuggestOpen(true);}} onKeyDown={handleSearchKey}
+            onChange={e=>{setSuggestions([]);setActiveSuggestion(-1);setSearchQuery(e.target.value);setSuggestOpen(true);}} placeholder="Search products, brands or budget" />
+          <select value={selectedCategory} onChange={e => {setSuggestions([]);setActiveSuggestion(-1);setSelectedCategory(e.target.value);}} aria-label="Search category">
             <option value="all">All</option>
             {categories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
           </select>
           <button type="submit" aria-label="Submit search"><Search size={17} /></button>
+          {suggestOpen && <div className="ss-search-suggestions">
+            {searchQuery.trim().length<2 ? <>
+              {recent.length>0 ? <><div className="ss-search-section"><strong>Recent searches</strong><button type="button" onClick={()=>setRecent([])}>Clear</button></div>
+                {recent.map(term=><button type="button" key={term} className="ss-search-recent" onClick={()=>submitQuery(term)}><Search size={15}/>{term}</button>)}</> : <p>Try “headphones under ₹3000” or “wireless keyboard”.</p>}
+            </> : <>
+              <div className="ss-search-section"><strong>Product suggestions</strong></div>
+              {suggestStatus==='loading' ? <p role="status">Finding matches…</p> : suggestStatus==='unavailable' ? <p>Suggestions unavailable. Press Enter to search.</p> : suggestions.length===0 ? <p>Press Enter to see all matching results.</p> : null}
+              {suggestions.length>0 && <div id="ss-search-options" role="listbox" aria-label="Product suggestions">
+                {suggestions.map((p,i)=><div key={p._id} role="option" id={'ss-search-option-'+i} aria-selected={i===activeSuggestion}
+                  className={'ss-search-option'+(i===activeSuggestion?' is-active':'')} onPointerDown={e=>e.preventDefault()} onClick={()=>chooseProduct(p)} onMouseEnter={()=>setActiveSuggestion(i)}>
+                  <img src={p.imageUrl} alt="" loading="lazy"/><span><strong>{p.name}</strong><small>{p.category} · {formatCurrency(p.pricePaise)}</small></span><ArrowUpRight size={15}/></div>)}
+              </div>}
+              <p className="ss-search-hint">Enter to see results · ↑↓ to choose a product</p>
+            </>}
+          </div>}
         </form>
         <div className="ss-nav-actions">
           <Link to="/orders" className="ss-nav-order ss-nav-action" aria-label="Orders"><Package size={21} /><span>Orders</span></Link>

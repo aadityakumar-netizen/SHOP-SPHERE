@@ -83,6 +83,14 @@ test('redesign preview without branch API variable: catalog, categories, priced 
   assert.equal(catalog.products.length, 15);
   assert.equal(catalog.totalPages, 1);
   assert.equal(catalog.totalProducts, 15);
+  const search = await invoke(previewCatalog, 'GET', {path:'/products', searchMode:'smart', search:'headphons',sort:'relevance',limit:3});
+  assert.equal(search.searchEngine,'smart-v1');
+  assert.equal(search.totalProducts,8);
+  assert.equal(search.products.length,3);
+  const nextPage = await invoke(previewCatalog, 'GET', {path:'/products', searchMode:'smart', search:'headphons',sort:'relevance',limit:3,page:2});
+  assert.equal(nextPage.totalProducts,8);
+  assert.ok(nextPage.products.every(p=>!search.products.some(first=>first._id===p._id)));
+  assert.equal((await invoke(previewCatalog,'GET',{path:'/products',search:'\\.\\*'})).totalProducts,0);
   const kit = buildKit(availableProducts(catalog.products, []), ['Audio', 'Photography'], 500000);
   assert.equal(kit.state, 'ready');
   assert.equal(kit.items.length, 2);
@@ -115,5 +123,5 @@ test('redesign preview without branch API variable: catalog, categories, priced 
   await invoke(previewStore, 'POST', { path: '/orders/validate-cart' },
     { items: kit.items.map(item => ({ productId: item._id, quantity: 1 })) });
   await invoke(previewStore, 'GET', { path: '/orders/my' }, undefined, login.token);
-  assert.equal(requests.callCount(), 10);
+  assert.equal(requests.callCount(), 13);
 });

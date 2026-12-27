@@ -171,3 +171,19 @@
 .ss-footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 18px 0; border-top: 1px solid #34465b; font-size: 12px; color: #bac7d4; }
 .ss-footer-bottom span { display: inline-flex; align-items: center; gap: 6px; }
 @media(max-width: 850px) { .ss-footer-main { grid-template-columns: 1fr 1fr; gap: 24px; padding: 32px 0; } .ss-footer-brand { grid-column: 1/-1; } .ss-footer-top { justify-self: start; } }
+
+/* Search stays anchored under the existing responsive header. */
+.ss-nav-search { position: relative; }
+.ss-search-suggestions { position:absolute; top:calc(100% + 8px); left:0; right:0; z-index:5; background:white; border:1px solid rgb(var(--ss-line)); border-radius:14px; box-shadow:0 14px 36px rgb(var(--ss-navy)/.16); padding:8px; max-height:min(55vh,440px); overflow:auto; color:rgb(var(--ss-navy)); font-size:13px; }
+.ss-search-suggestions p { margin:0; padding:10px; color:rgb(var(--ss-muted)); line-height:1.5; }
+.ss-search-section { display:flex; justify-content:space-between; align-items:center; padding:8px 9px; color:rgb(var(--ss-muted)); font-size:12px; }
+.ss-nav-search .ss-search-section button { background:transparent; color:rgb(var(--ss-brand-800)); width:auto; height:auto; padding:4px; text-decoration:underline; }
+.ss-search-option, .ss-nav-search .ss-search-recent { display:flex; align-items:center; gap:10px; padding:9px; border-radius:9px; color:rgb(var(--ss-navy)); cursor:pointer; text-align:left; min-width:0; }
+.ss-nav-search .ss-search-recent { width:100%; height:auto; background:transparent; overflow-wrap:anywhere; }
+.ss-search-option:hover, .ss-search-option.is-active, .ss-nav-search .ss-search-recent:hover { background:rgb(var(--ss-brand-50)); }
+.ss-search-option img { width:42px; height:42px; flex:none; object-fit:contain; border-radius:7px; background:#f5f7f9; }
+.ss-search-option span { min-width:0; flex:1; display:grid; gap:3px; }
+.ss-search-option strong { overflow-wrap:anywhere; line-height:1.3; }
+.ss-search-option small { color:rgb(var(--ss-muted)); }
+.ss-search-option > svg { flex:none; }
+.ss-search-suggestions .ss-search-hint { border-top:1px solid rgb(var(--ss-line)); font-size:11px; }

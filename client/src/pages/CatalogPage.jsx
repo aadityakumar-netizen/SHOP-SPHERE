@@ -78,7 +78,7 @@ export default function CatalogPage() {
   useFlashRefresh(products, () => { if (!loading) setRetry(n=>n+1); }, 60000);
 
   const change = (patch, { replace = false, keepPage = false } = {}) => {
-    setSearchParams(previous => writeCatalogState({ ...readCatalogState(previous), ...patch, ...(!keepPage ? { page:1 } : {}) }), { replace });
+    setSearchParams(previous => writeCatalogState({ ...readCatalogState(previous), ...patch, ...(patch.search !== undefined && previous.get('sort') == null ? {sort:patch.search.trim()?'relevance':'newest'} : {}), ...(!keepPage ? { page:1 } : {}) }), { replace });
   };
   const reset = () => setSearchParams(writeCatalogState({ ...DEFAULT_CATALOG_STATE, view }), { replace: false });
   const goPage = newPage => {
@@ -108,7 +108,7 @@ export default function CatalogPage() {
         <section className="ss-catalog-main" aria-label="Product results" ref={resultsTop}>
           <div className="ss-catalog-toolbar">
             <p className="ss-catalog-result-count" aria-live="polite">{waiting ? 'Loading products…' : error ? 'Products unavailable' : totalProducts ? <><strong>{totalProducts}</strong> {totalProducts === 1 ? 'product' : 'products'} <span>· Showing {from}–{to}</span></> : '0 products'}</p>
-            <div className="ss-catalog-toolbar-actions"><label>Sort by <select aria-label="Sort products" value={sort} onChange={e => change({sort:e.target.value})}>{SORT_OPTIONS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+            <div className="ss-catalog-toolbar-actions"><label>Sort by <select aria-label="Sort products" value={sort} onChange={e => change({sort:e.target.value})}>{SORT_OPTIONS.filter(([value])=>value!=='relevance'||Boolean(search.trim())).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
               <div className="ss-catalog-view" role="group" aria-label="Product view"><button type="button" aria-label="Grid view" aria-pressed={view==='grid'} onClick={()=>change({view:'grid'},{keepPage:true})}><Grid2X2 size={19}/></button><button type="button" aria-label="List view" aria-pressed={view==='list'} onClick={()=>change({view:'list'},{keepPage:true})}><List size={21}/></button></div>
             </div>
           </div>
