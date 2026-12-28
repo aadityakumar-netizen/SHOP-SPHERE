@@ -1,0 +1,615 @@
+{
+  "scope": "isolated loopback HTTP, disposable MongoDB, no external application services",
+  "baselineCommit": "e92ace8d6ab106deed259c36d13c6683781f57a0",
+  "method": "Three fresh runs per version; run-level p50/p95 and throughput medians, not pooled percentiles. Baseline intentionally fails the new one-query assertion after emitting its report.",
+  "baseline": [
+    {
+      "runtime": {
+        "node": "v24.24.0",
+        "platform": "linux",
+        "parallelism": 9
+      },
+      "fixture": {
+        "products": 240,
+        "users": 30,
+        "interactions": 600
+      },
+      "workloadRequests": 252,
+      "stages": [
+        {
+          "concurrency": 1,
+          "requests": 24,
+          "p50Ms": 6.45,
+          "p95Ms": 13.36,
+          "p99Ms": 14.33,
+          "maxMs": 14.33,
+          "elapsedMs": 166.72,
+          "requestsPerSecond": 143.96,
+          "unexpectedErrors": 0
+        },
+        {
+          "concurrency": 6,
+          "requests": 72,
+          "p50Ms": 21.13,
+          "p95Ms": 60.61,
+          "p99Ms": 75.82,
+          "maxMs": 75.82,
+          "elapsedMs": 319.06,
+          "requestsPerSecond": 225.67,
+          "unexpectedErrors": 0
+        },
+        {
+          "concurrency": 50,
+          "requests": 156,
+          "p50Ms": 105.49,
+          "p95Ms": 577.51,
+          "p99Ms": 636.54,
+          "maxMs": 637.6,
+          "elapsedMs": 648.31,
+          "requestsPerSecond": 240.63,
+          "unexpectedErrors": 0
+        }
+      ],
+      "routes": {
+        "catalogue": {
+          "requests": 42,
+          "p50Ms": 55.74,
+          "p95Ms": 364.92,
+          "p99Ms": 530.2,
+          "maxMs": 530.2
+        },
+        "categories": {
+          "requests": 42,
+          "p50Ms": 44.43,
+          "p95Ms": 361.62,
+          "p99Ms": 529.77,
+          "maxMs": 529.77
+        },
+        "search": {
+          "requests": 42,
+          "p50Ms": 61.35,
+          "p95Ms": 447.89,
+          "p99Ms": 530.97,
+          "maxMs": 530.97
+        },
+        "product": {
+          "requests": 42,
+          "p50Ms": 50.67,
+          "p95Ms": 509.09,
+          "p99Ms": 577.51,
+          "maxMs": 577.51
+        },
+        "recommendations": {
+          "requests": 42,
+          "p50Ms": 73.03,
+          "p95Ms": 393.59,
+          "p99Ms": 543.23,
+          "maxMs": 543.23
+        },
+        "cart": {
+          "requests": 42,
+          "p50Ms": 171.7,
+          "p95Ms": 635.32,
+          "p99Ms": 637.6,
+          "maxMs": 637.6
+        }
+      },
+      "cartDistinctItems": 12,
+      "cartProductFindCommands": 12,
+      "rateLimit": {
+        "allowed": 300,
+        "rejected": 12
+      },
+      "unexpectedErrors": 0,
+      "stockIntegrity": true,
+      "ordersCreated": 0
+    },
+    {
+      "runtime": {
+        "node": "v24.24.0",
+        "platform": "linux",
+        "parallelism": 9
+      },
+      "fixture": {
+        "products": 240,
+        "users": 30,
+        "interactions": 600
+      },
+      "workloadRequests": 252,
+      "stages": [
+        {
+          "concurrency": 1,
+          "requests": 24,
+          "p50Ms": 6.49,
+          "p95Ms": 15.8,
+          "p99Ms": 32.75,
+          "maxMs": 32.75,
+          "elapsedMs": 194.41,
+          "requestsPerSecond": 123.45,
+          "unexpectedErrors": 0
+        },
+        {
+          "concurrency": 6,
+          "requests": 72,
+          "p50Ms": 20.9,
+          "p95Ms": 63.31,
+          "p99Ms": 127.51,
+          "maxMs": 127.51,
+          "elapsedMs": 354.85,
+          "requestsPerSecond": 202.9,
+          "unexpectedErrors": 0
+        },
+        {
+          "concurrency": 50,
+          "requests": 156,
+          "p50Ms": 105.3,
+          "p95Ms": 545.25,
+          "p99Ms": 620.71,
+          "maxMs": 620.8,
+          "elapsedMs": 625.41,
+          "requestsPerSecond": 249.43,
+          "unexpectedErrors": 0
+        }
+      ],
+      "routes": {
+        "catalogue": {
+          "requests": 42,
+          "p50Ms": 45.3,
+          "p95Ms": 327.91,
+          "p99Ms": 539.45,
+          "maxMs": 539.45
+        },
+        "categories": {
+          "requests": 42,
+          "p50Ms": 38.88,
+          "p95Ms": 326.95,
+          "p99Ms": 525.28,
+          "maxMs": 525.28
+        },
+        "search": {
+          "requests": 42,
+          "p50Ms": 57.06,
+          "p95Ms": 299.37,
+          "p99Ms": 514.21,
+          "maxMs": 514.21
+        },
+        "product": {
+          "requests": 42,
+          "p50Ms": 56.45,
+          "p95Ms": 450.35,
+          "p99Ms": 542.92,
+          "maxMs": 542.92
+        },
+        "recommendations": {
+          "requests": 42,
+          "p50Ms": 81.38,
+          "p95Ms": 414.31,
+          "p99Ms": 545.25,
+          "maxMs": 545.25
+        },
+        "cart": {
+          "requests": 42,
+          "p50Ms": 182.48,
+          "p95Ms": 620.39,
+          "p99Ms": 620.8,
+          "maxMs": 620.8
+        }
+      },
+      "cartDistinctItems": 12,
+      "cartProductFindCommands": 12,
+      "rateLimit": {
+        "allowed": 300,
+        "rejected": 12
+      },
+      "unexpectedErrors": 0,
+      "stockIntegrity": true,
+      "ordersCreated": 0
+    },
+    {
+      "runtime": {
+        "node": "v24.24.0",
+        "platform": "linux",
+        "parallelism": 9
+      },
+      "fixture": {
+        "products": 240,
+        "users": 30,
+        "interactions": 600
+      },
+      "workloadRequests": 252,
+      "stages": [
+        {
+          "concurrency": 1,
+          "requests": 24,
+          "p50Ms": 11.74,
+          "p95Ms": 33.25,
+          "p99Ms": 34.01,
+          "maxMs": 34.01,
+          "elapsedMs": 301.96,
+          "requestsPerSecond": 79.48,
+          "unexpectedErrors": 0
+        },
+        {
+          "concurrency": 6,
+          "requests": 72,
+          "p50Ms": 23.85,
+          "p95Ms": 70.11,
+          "p99Ms": 114.97,
+          "maxMs": 114.97,
+          "elapsedMs": 370.83,
+          "requestsPerSecond": 194.16,
+          "unexpectedErrors": 0
+        },
+        {
+          "concurrency": 50,
+          "requests": 156,
+          "p50Ms": 102.41,
+          "p95Ms": 539.91,
+          "p99Ms": 604.54,
+          "maxMs": 605.74,
+          "elapsedMs": 626.81,
+          "requestsPerSecond": 248.88,
+          "unexpectedErrors": 0
+        }
+      ],
+      "routes": {
+        "catalogue": {
+          "requests": 42,
+          "p50Ms": 46.84,
+          "p95Ms": 419.15,
+          "p99Ms": 502.41,
+          "maxMs": 502.41
+        },
+        "categories": {
+          "requests": 42,
+          "p50Ms": 31.59,
+          "p95Ms": 320.57,
+          "p99Ms": 512.64,
+          "maxMs": 512.64
+        },
+        "search": {
+          "requests": 42,
+          "p50Ms": 52.1,
+          "p95Ms": 309.06,
+          "p99Ms": 471.35,
+          "maxMs": 471.35
+        },
+        "product": {
+          "requests": 42,
+          "p50Ms": 58.52,
+          "p95Ms": 511.15,
+          "p99Ms": 539.91,
+          "maxMs": 539.91
+        },
+        "recommendations": {
+          "requests": 42,
+          "p50Ms": 65.4,
+          "p95Ms": 340.71,
+          "p99Ms": 519.28,
+          "maxMs": 519.28
+        },
+        "cart": {
+          "requests": 42,
+          "p50Ms": 157.52,
+          "p95Ms": 601.64,
+          "p99Ms": 605.74,
+          "maxMs": 605.74
+        }
+      },
+      "cartDistinctItems": 12,
+      "cartProductFindCommands": 12,
+      "rateLimit": {
+        "allowed": 300,
+        "rejected": 12
+      },
+      "unexpectedErrors": 0,
+      "stockIntegrity": true,
+      "ordersCreated": 0
+    }
+  ],
+  "optimized": [
+    {
+      "runtime": {
+        "node": "v24.24.0",
+        "platform": "linux",
+        "parallelism": 9
+      },
+      "fixture": {
+        "products": 240,
+        "users": 30,
+        "interactions": 600
+      },
+      "workloadRequests": 252,
+      "stages": [
+        {
+          "concurrency": 1,
+          "requests": 24,
+          "p50Ms": 5.93,
+          "p95Ms": 14.32,
+          "p99Ms": 35.52,
+          "maxMs": 35.52,
+          "elapsedMs": 173.89,
+          "requestsPerSecond": 138.02,
+          "unexpectedErrors": 0
+        },
+        {
+          "concurrency": 6,
+          "requests": 72,
+          "p50Ms": 27.24,
+          "p95Ms": 74.66,
+          "p99Ms": 99,
+          "maxMs": 99,
+          "elapsedMs": 387.11,
+          "requestsPerSecond": 185.99,
+          "unexpectedErrors": 0
+        },
+        {
+          "concurrency": 50,
+          "requests": 156,
+          "p50Ms": 90.29,
+          "p95Ms": 557.44,
+          "p99Ms": 573.92,
+          "maxMs": 575.05,
+          "elapsedMs": 600.17,
+          "requestsPerSecond": 259.93,
+          "unexpectedErrors": 0
+        }
+      ],
+      "routes": {
+        "catalogue": {
+          "requests": 42,
+          "p50Ms": 67.39,
+          "p95Ms": 446.33,
+          "p99Ms": 554.68,
+          "maxMs": 554.68
+        },
+        "categories": {
+          "requests": 42,
+          "p50Ms": 43.47,
+          "p95Ms": 467.55,
+          "p99Ms": 554.89,
+          "maxMs": 554.89
+        },
+        "search": {
+          "requests": 42,
+          "p50Ms": 66.93,
+          "p95Ms": 415.35,
+          "p99Ms": 553.33,
+          "maxMs": 553.33
+        },
+        "product": {
+          "requests": 42,
+          "p50Ms": 66.44,
+          "p95Ms": 517.92,
+          "p99Ms": 550.65,
+          "maxMs": 550.65
+        },
+        "recommendations": {
+          "requests": 42,
+          "p50Ms": 85.05,
+          "p95Ms": 515.61,
+          "p99Ms": 557.44,
+          "maxMs": 557.44
+        },
+        "cart": {
+          "requests": 42,
+          "p50Ms": 67.66,
+          "p95Ms": 572.55,
+          "p99Ms": 575.05,
+          "maxMs": 575.05
+        }
+      },
+      "cartDistinctItems": 12,
+      "cartProductFindCommands": 1,
+      "rateLimit": {
+        "allowed": 300,
+        "rejected": 12
+      },
+      "unexpectedErrors": 0,
+      "stockIntegrity": true,
+      "ordersCreated": 0
+    },
+    {
+      "runtime": {
+        "node": "v24.24.0",
+        "platform": "linux",
+        "parallelism": 9
+      },
+      "fixture": {
+        "products": 240,
+        "users": 30,
+        "interactions": 600
+      },
+      "workloadRequests": 252,
+      "stages": [
+        {
+          "concurrency": 1,
+          "requests": 24,
+          "p50Ms": 4.68,
+          "p95Ms": 17.65,
+          "p99Ms": 21.14,
+          "maxMs": 21.14,
+          "elapsedMs": 156.53,
+          "requestsPerSecond": 153.32,
+          "unexpectedErrors": 0
+        },
+        {
+          "concurrency": 6,
+          "requests": 72,
+          "p50Ms": 23.22,
+          "p95Ms": 37.94,
+          "p99Ms": 50.45,
+          "maxMs": 50.45,
+          "elapsedMs": 301.68,
+          "requestsPerSecond": 238.67,
+          "unexpectedErrors": 0
+        },
+        {
+          "concurrency": 50,
+          "requests": 156,
+          "p50Ms": 98.57,
+          "p95Ms": 572.46,
+          "p99Ms": 583.08,
+          "maxMs": 586.76,
+          "elapsedMs": 606.88,
+          "requestsPerSecond": 257.05,
+          "unexpectedErrors": 0
+        }
+      ],
+      "routes": {
+        "catalogue": {
+          "requests": 42,
+          "p50Ms": 66.93,
+          "p95Ms": 508.05,
+          "p99Ms": 570.71,
+          "maxMs": 570.71
+        },
+        "categories": {
+          "requests": 42,
+          "p50Ms": 44.3,
+          "p95Ms": 492.74,
+          "p99Ms": 570.36,
+          "maxMs": 570.36
+        },
+        "search": {
+          "requests": 42,
+          "p50Ms": 67.68,
+          "p95Ms": 404.48,
+          "p99Ms": 565.99,
+          "maxMs": 565.99
+        },
+        "product": {
+          "requests": 42,
+          "p50Ms": 65.22,
+          "p95Ms": 547.54,
+          "p99Ms": 566.11,
+          "maxMs": 566.11
+        },
+        "recommendations": {
+          "requests": 42,
+          "p50Ms": 75.55,
+          "p95Ms": 469.72,
+          "p99Ms": 572.46,
+          "maxMs": 572.46
+        },
+        "cart": {
+          "requests": 42,
+          "p50Ms": 67.93,
+          "p95Ms": 582.33,
+          "p99Ms": 586.76,
+          "maxMs": 586.76
+        }
+      },
+      "cartDistinctItems": 12,
+      "cartProductFindCommands": 1,
+      "rateLimit": {
+        "allowed": 300,
+        "rejected": 12
+      },
+      "unexpectedErrors": 0,
+      "stockIntegrity": true,
+      "ordersCreated": 0
+    },
+    {
+      "runtime": {
+        "node": "v24.24.0",
+        "platform": "linux",
+        "parallelism": 9
+      },
+      "fixture": {
+        "products": 240,
+        "users": 30,
+        "interactions": 600
+      },
+      "workloadRequests": 252,
+      "stages": [
+        {
+          "concurrency": 1,
+          "requests": 24,
+          "p50Ms": 4.2,
+          "p95Ms": 12.47,
+          "p99Ms": 12.93,
+          "maxMs": 12.93,
+          "elapsedMs": 137.88,
+          "requestsPerSecond": 174.06,
+          "unexpectedErrors": 0
+        },
+        {
+          "concurrency": 6,
+          "requests": 72,
+          "p50Ms": 20.4,
+          "p95Ms": 31.66,
+          "p99Ms": 44.25,
+          "maxMs": 44.25,
+          "elapsedMs": 267.14,
+          "requestsPerSecond": 269.53,
+          "unexpectedErrors": 0
+        },
+        {
+          "concurrency": 50,
+          "requests": 156,
+          "p50Ms": 86.39,
+          "p95Ms": 500.05,
+          "p99Ms": 511.74,
+          "maxMs": 513.75,
+          "elapsedMs": 529.42,
+          "requestsPerSecond": 294.66,
+          "unexpectedErrors": 0
+        }
+      ],
+      "routes": {
+        "catalogue": {
+          "requests": 42,
+          "p50Ms": 52.6,
+          "p95Ms": 449.28,
+          "p99Ms": 497.29,
+          "maxMs": 497.29
+        },
+        "categories": {
+          "requests": 42,
+          "p50Ms": 35.55,
+          "p95Ms": 409,
+          "p99Ms": 497.84,
+          "maxMs": 497.84
+        },
+        "search": {
+          "requests": 42,
+          "p50Ms": 50.3,
+          "p95Ms": 355.61,
+          "p99Ms": 489.68,
+          "maxMs": 489.68
+        },
+        "product": {
+          "requests": 42,
+          "p50Ms": 54.81,
+          "p95Ms": 472.76,
+          "p99Ms": 492.76,
+          "maxMs": 492.76
+        },
+        "recommendations": {
+          "requests": 42,
+          "p50Ms": 55.28,
+          "p95Ms": 446.65,
+          "p99Ms": 500.05,
+          "maxMs": 500.05
+        },
+        "cart": {
+          "requests": 42,
+          "p50Ms": 57.03,
+          "p95Ms": 510.87,
+          "p99Ms": 513.75,
+          "maxMs": 513.75
+        }
+      },
+      "cartDistinctItems": 12,
+      "cartProductFindCommands": 1,
+      "rateLimit": {
+        "allowed": 300,
+        "rejected": 12
+      },
+      "unexpectedErrors": 0,
+      "stockIntegrity": true,
+      "ordersCreated": 0
+    }
+  ]
+}

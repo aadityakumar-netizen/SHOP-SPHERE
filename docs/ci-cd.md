@@ -72,3 +72,5 @@ production databases, or verify external payment/provider availability. It
 does not execute real-browser tests yet or claim that the production service
 is always healthy. On failure, open the failed Actions job, fix the branch,
 and wait for the new checks before merging.
+
+Phase 18 adds `npm run test:load` to the backend job. Its isolated bounded HTTP load suite validates response correctness, stock/pricing invariants, rate limiting, cart query count and a generous local p95 regression threshold. See [load testing](load-testing.md).
