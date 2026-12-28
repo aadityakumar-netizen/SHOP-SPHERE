@@ -20,9 +20,16 @@ export const validateCart = async (req, res, next) => {
     const validatedItems = [];
     const stockErrors = [];
 
+    // Read authoritative catalogue documents in one database round trip.
+    // Preserve normalized cart order, missing-item errors and live Flash Sale
+    // pricing. Final checkout still revalidates/reserves stock transactionally.
+    const products = await Product.find({ _id: { $in: items.map(item => item.productId) } })
+      .select('_id name imageUrl pricePaise stock isActive flashSale').lean();
+    const productsById = new Map(products.map(product => [String(product._id), product]));
+
     for (const item of items) {
       const qty = item.quantity;
-      const current = await Product.findById(item.productId).lean();
+      const current = productsById.get(item.productId);
       const product = current && quoteProduct(current, now);
       if (!product || !product.isActive) {
         stockErrors.push({

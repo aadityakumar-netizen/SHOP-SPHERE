@@ -33,6 +33,9 @@ jobs:
       - name: Backend unit, integration and isolated legacy regressions
         run: npm run test:ci
         working-directory: server
+      - name: Bounded HTTP load and performance regression
+        run: npm run test:load
+        working-directory: server
 
   frontend:
     name: Frontend tests and builds

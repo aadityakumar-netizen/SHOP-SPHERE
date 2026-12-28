@@ -640,3 +640,5 @@ The integration test starts a temporary local replica set and simulates the
 Vercel service-identity boundary without contacting any hosted deployment.
 
 See [Monitoring & observability](docs/monitoring.md) for the admin-only operational dashboard and its sampling, retention and isolation limits.
+
+Phase 18: [Load and performance testing](docs/load-testing.md) — reproducible isolated HTTP workload, cart-query optimization, measured results and the CI guardrail.
