@@ -8,6 +8,8 @@ import connectDB from './config/db.js';
 import apiRouter from './routes/index.js';
 import notFound from './middleware/notFound.js';
 import errorHandler from './middleware/errorHandler.js';
+import { createJobReceiver } from './services/orderJobs.service.js';
+import { JOB_PATH } from './services/orderJobConfig.js';
 
 const app = express();
 
@@ -61,6 +63,9 @@ app.use(
 if (env.NODE_ENV !== 'test') {
   app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 }
+
+// Verify signed, size-limited QStash requests before parsing or connecting to DB.
+app.post(JOB_PATH, express.raw({ type: 'application/json', limit: '8kb' }), createJobReceiver({ connect: connectDB }));
 
 // Global API Rate Limiter
 const generalLimiter = rateLimit({

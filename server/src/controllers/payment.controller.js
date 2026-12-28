@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import Order from '../models/Order.js';
 import { settlePayment, matchesCapture, recordWebhook } from '../services/paymentSettlement.service.js';
-import { requestOrderConfirmationEmail } from '../services/orderConfirmation.service.js';
+import { submitOrderConfirmation } from '../services/orderJobs.service.js';
 import env from '../config/env.js';
 import {
   isRazorpayConfigured,
@@ -16,7 +16,7 @@ import {
 
 async function confirmAfterPayment(orderId, source) {
   try {
-    await requestOrderConfirmationEmail({ orderId: String(orderId), source });
+    await submitOrderConfirmation({ orderId: String(orderId), source });
   } catch {
     console.error('[ORDER EMAIL] Confirmation failed for order', orderId);
   }

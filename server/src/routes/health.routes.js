@@ -2,6 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import env from '../config/env.js';
 import connectDB from '../config/db.js';
+import { jobConfig } from '../services/orderJobConfig.js';
 
 const router = express.Router();
 
@@ -48,6 +49,7 @@ router.get('/', async (req, res) => {
       readyState,
       reachable: isDbHealthy,
     },
+    backgroundJobsConfigured: Boolean(jobConfig()),
     razorpayConfigured: Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && !env.RAZORPAY_KEY_ID.includes('placeholder')),
   });
 });

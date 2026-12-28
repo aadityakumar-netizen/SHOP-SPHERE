@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { sendOrderConfirmationEmail } from './email.service.js';
+import { MAX_JOB_ATTEMPTS, TERMINAL_JOB_ERRORS } from './orderJobConfig.js';
 
 export const ORDER_CONFIRMATION_LOCK_MS = 5 * 60 * 1000;
 export const ORDER_CONFIRMATION_RETRY_DELAY_MS = 60 * 1000;
@@ -24,7 +25,7 @@ export const createMongoOrderConfirmationRepository = ({
   OrderModel,
   UserModel,
 } = {}) => ({
-  async claimEligibleOrder({ orderId, lockToken, now, lockExpiresAt }) {
+  async claimEligibleOrder({ orderId, lockToken, now, lockExpiresAt, jobOnly = false }) {
     const lockIsAvailable = [
       { confirmationEmailLock: { $exists: false } },
       { confirmationEmailLock: null },
@@ -40,7 +41,15 @@ export const createMongoOrderConfirmationRepository = ({
 
     return OrderModel.findOneAndUpdate(
       {
+        _id: orderId,
+        ...(jobOnly && { confirmationJobCreatedAt: { $exists: true } }),
         $and: [
+          {
+            $or: [
+              { confirmationJobCreatedAt: { $exists: false } },
+              { confirmationJobDeadline: { $gt: now }, confirmationEmailAttemptCount: { $lt: MAX_JOB_ATTEMPTS }, confirmationEmailLastErrorCode: { $nin: TERMINAL_JOB_ERRORS } },
+            ],
+          },
           {
             $or: [
               {
@@ -158,7 +167,7 @@ export const createOrderConfirmationService = ({
     throw new Error('An order confirmation repository is required.');
   }
 
-  const requestOrderConfirmationEmail = async ({ orderId, source = 'unknown' }) => {
+  const requestOrderConfirmationEmail = async ({ orderId, source = 'unknown', jobOnly = false }) => {
     const startedAt = now();
     const lockToken = createLockToken();
     const lockExpiresAt = new Date(startedAt.getTime() + lockMs);
@@ -170,6 +179,7 @@ export const createOrderConfirmationService = ({
         lockToken,
         now: startedAt,
         lockExpiresAt,
+        jobOnly,
       });
     } catch {
       logger.error?.(

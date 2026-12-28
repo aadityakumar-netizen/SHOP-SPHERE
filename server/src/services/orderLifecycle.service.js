@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Order from '../models/Order.js';
 import { quoteProduct } from './flashSale.service.js';
 import Product from '../models/Product.js';
+import { jobFields } from './orderJobConfig.js';
 
 const error = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
@@ -137,6 +138,7 @@ export async function placeOrder(user, checkoutKey, body) {
         totalAmountPaise: subtotalPaise + shippingPaise,
         shippingAddress: request.shippingAddress,
         paymentMethod: request.paymentMethod,
+        ...(request.paymentMethod === 'cod' && jobFields()),
         demoPaymentMethod: request.demoPaymentMethod,
       }], { session });
       // Use the same public projection as replays (exclude internal fields).

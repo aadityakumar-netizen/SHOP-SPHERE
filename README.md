@@ -48,6 +48,46 @@ Inspect `cacheStatus` on category and smart search responses: `hit`, `miss` (sto
 Run `npm --prefix server run test:cache` for isolated cache tests. No actual cloud credentials needed.
 
 
+## Durable background order-confirmation jobs
+
+Production can use the [Upstash QStash](https://upstash.com/docs/qstash/overall/getstarted)
+HTTP message queue. Connect its Free resource to **shopsphere-backend, Production only**,
+with auto-upgrade disabled. Vercel injects `QSTASH_URL`, `QSTASH_TOKEN`,
+`QSTASH_CURRENT_SIGNING_KEY` and `QSTASH_NEXT_SIGNING_KEY`. Never expose these
+to the browser, logs or Git. Preview/local retain the previous confirmation workflow.
+Existing orders are not backfilled; demo payments do not enqueue confirmation jobs.
+
+- COD placement and verified Razorpay settlement write an outbox marker on the order in the
+  same durable database operation. Publishing occurs only after commit. Checkout never
+  waits for the email provider when the order is queue-enabled.
+- The message contains only the order ID and a versioned job type. The producer uses a
+  fixed production destination, bounded network calls and a stable deduplication key.
+  The receiver checks the signed raw body and exact destination using both signing keys,
+  before opening the database or calling the provider.
+- A MongoDB conditional claim targets the exact order, prevents concurrent sends and
+  permits recovery of an abandoned five-minute lease. Resend uses the stable
+  `order-confirmation/<order-id>` idempotency key.
+- A signed recovery sweep every 15 minutes republishes up to 10 due unfinished jobs,
+  including jobs whose original publish failed. Retry at most five send attempts within
+  12 hours of the marker (inside Resend's 24-hour idempotency window). Invalid recipients,
+  invalid configuration and permanent provider errors close the job without repeated sends.
+  No historical orders are modified by recovery.
+- Queue failures never roll back stock or payment. This is **at-least-once** processing
+  with bounded idempotency, not an exactly-once inbox delivery guarantee. If a failure
+  persists beyond the retry window or free quota is exhausted, inspect the order and
+  reconcile manually. Provider acceptance is not an inbox-delivery receipt.
+
+Open **Admin dashboard → Overview → Background jobs**. Select **Enable automatic recovery**
+if the schedule is not yet active; this creates one deterministic QStash schedule (96
+scheduled messages/day, plus jobs and retries). The first queued order also attempts
+to establish it. The panel reports queued/retrying, provider-accepted and closed orders,
+without exposing credentials or customer information. Check QStash delivery history for
+a successful signed recovery call; before rollback, pause the recovery schedule if the
+old release does not handle that callback. Free plan quotas still apply.
+
+Run `npm --prefix server run test:jobs` (disposable MongoDB replica set, fake provider
+responses, signed callback fixtures). No actual cloud credentials or real emails needed.
+
 ## Run a limited flash sale
 
 Sign in as an admin and open **Admin dashboard → Flash sales** (`/admin/flash-sales`). Select a product, enter a lower price, set a unit limit and choose 1 to 1,440 minutes. Check the preview, then select **Launch flash sale** and confirm. The Vercel preview only lets you plan. Launch and end controls are disabled there.

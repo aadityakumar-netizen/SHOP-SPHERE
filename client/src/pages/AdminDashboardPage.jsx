@@ -55,6 +55,29 @@ function ActivityChart({buckets}){
     <p className="ss-admin-footnote">Paid total is the current paid amount for orders created on each date, including Test Mode. It is not a settlement or payment-date chart.</p>
   </Surface>;
 }
+function BackgroundJobs(){
+  const resource=useAdminResource('background-jobs',signal=>adminService.getBackgroundJobs({signal}));
+  const [busy,setBusy]=useState(false),[failure,setFailure]=useState('');
+  async function enable(){
+    if(busy)return;
+    setBusy(true);setFailure('');
+    try{await adminService.enableJobRecovery();resource.refresh();}
+    catch(e){setFailure(adminError(e,'Recovery setup failed. Try again.'));}
+    finally{setBusy(false);}
+  }
+  const data=resource.data;
+  return <Surface className="ss-admin-chart"><header><div><h2>Background jobs</h2><p>Order confirmation emails</p></div><Button variant="secondary" size="sm" disabled={busy||resource.status==='loading'} onClick={resource.refresh}><RefreshCw size={16}/> Refresh jobs</Button></header>
+    {resource.status==='loading'?<p role="status">Checking queue configuration…</p>:
+      resource.status==='error'?<Message>Background job status unavailable. Refresh to retry.</Message>:
+      data?.configured===false?<p>Background queue disabled in this environment. The existing confirmation workflow remains available.</p>:
+      data?.configured===true?<><div className="ss-admin-chart-total"><Badge tone={data.recovery==='scheduled'?'success':'warning'}>{data.recovery==='scheduled'?'Recovery scheduled':data.recovery==='needs_setup'?'Recovery needs setup':'Recovery status unavailable'}</Badge></div>
+        <div className="ss-admin-breakdown"><div className="ss-admin-breakdown-row"><span>Awaiting confirmation / retry</span><strong>{num(data.active)}</strong></div><div className="ss-admin-breakdown-row"><span>Accepted by email provider</span><strong>{num(data.accepted)}</strong></div><div className="ss-admin-breakdown-row"><span>Closed without acceptance</span><strong>{num(data.closed)}</strong></div></div>
+        <p className="ss-admin-footnote">Counts cover queue-enabled orders only. Provider acceptance does not guarantee inbox delivery. Recovery checks for unfinished jobs every 15 minutes.</p>
+        {data.recovery!=='scheduled'&&<Button size="sm" disabled={busy} onClick={enable}>{busy?'Setting up recovery…':'Enable automatic recovery'}</Button>}
+        {failure&&<Message>{failure}</Message>}</>:<p>Queue status unavailable.</p>}
+  </Surface>;
+}
+
 function Overview({stats,activity,openOrders,openInventory}){
   const b=adminBreakdown(stats);
   return <>
@@ -77,6 +100,7 @@ function Overview({stats,activity,openOrders,openInventory}){
       </Surface>
     </div>
     <ResourcePanel resource={activity} label="seven-day activity">{buckets=><ActivityChart buckets={buckets}/>}</ResourcePanel>
+    <BackgroundJobs/>
     <Surface className="ss-admin-shortcuts"><div><h2>Manage the store</h2><p>Jump directly to the records that need your attention.</p></div><Button variant="secondary" onClick={()=>openInventory('low')}><Package size={17}/> Low-stock products <ArrowRight size={16}/></Button><Button variant="secondary" onClick={()=>openOrders('placed')}><ShoppingBag size={17}/> New orders <ArrowRight size={16}/></Button></Surface>
     <p className="ss-admin-footnote">Totals reflect existing server records, not bank settlement, profit, or revenue forecasts. Payment and fulfillment are tracked independently.</p>
   </>;
