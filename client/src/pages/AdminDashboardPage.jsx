@@ -2,7 +2,7 @@ import '../design/admin.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  AlertCircle, Archive, ArrowLeft, ArrowRight, BarChart3, CheckCircle2,
+  Activity, AlertCircle, Archive, ArrowLeft, ArrowRight, BarChart3, CheckCircle2,
   ChevronRight, IndianRupee, LayoutDashboard, Package, PackageCheck, Pencil,
   Plus, RefreshCw, RotateCcw, Search, ShieldCheck, ShoppingBag, Trash2, Users,
 } from 'lucide-react';
@@ -10,6 +10,8 @@ import { Button, Surface, Badge, BrandLogo } from '../design/primitives';
 import { PurchaseImage } from '../components/PurchaseSummary';
 import Pagination from '../components/Pagination';
 import AdminProductModal from '../components/AdminProductModal';
+import AdminMonitoring from '../components/AdminMonitoring';
+import { parseMonitoring } from '../utils/monitoringPresentation';
 import adminService from '../services/adminService';
 import { useAuth } from '../context/AuthContext';
 import useAdminResource from '../hooks/useAdminResource';
@@ -21,7 +23,7 @@ import {
   readAdminList, readAdminStats, readRecentOrderActivity, stockPresentation,
 } from '../utils/adminPresentation';
 
-const tabs=[{key:'overview',label:'Overview',Icon:LayoutDashboard},{key:'products',label:'Inventory',Icon:Package},{key:'orders',label:'Orders',Icon:ShoppingBag}];
+const tabs=[{key:'overview',label:'Overview',Icon:LayoutDashboard},{key:'products',label:'Inventory',Icon:Package},{key:'orders',label:'Orders',Icon:ShoppingBag},{key:'monitoring',label:'Monitoring',Icon:Activity}];
 const orderColors={placed:'#60a5fa',processing:'#818cf8',shipped:'#0d9488',delivered:'#059669',cancelled:'#94a3b8'};
 const stockColors={healthy:'#0d9488',low:'#d97706',out:'#be123c'};
 const num=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('en-IN'):'—';
@@ -172,13 +174,14 @@ function AdminDashboard(){
     type:'orders',page:orderPage,signal,fetchPage:(page,limit,signal)=>adminService.getAllOrders({page,limit,orderStatus,paymentStatus},{signal}),
     filter:orderSearch?o=>matchesAdminOrder(o,orderSearch):null,
   }),tab==='orders');
-  const resource=tab==='products'?inventory:tab==='orders'?orders:stats;
+  const monitoring=useAdminResource('monitoring',async signal=>parseMonitoring(await adminService.getMonitoring({signal})),tab==='monitoring');
+  const resource=tab==='monitoring'?monitoring:tab==='products'?inventory:tab==='orders'?orders:stats;
   function changeTab(value){if(mutation.current)return;setParams(value==='overview'?{}:{tab:value});setFeedback(null);}
   function resetProducts(){setSearchDraft('');setSearch('');setStock('all');setProductPage(1);}
   function resetOrders(){setOrderDraft('');setOrderSearch('');setOrderStatus('all');setPaymentStatus('all');setOrderPage(1);}
   function openInventory(value){resetProducts();setStock(value);changeTab('products');}
   function openOrders(value){resetOrders();setOrderStatus(value);changeTab('orders');}
-  function refresh(){stats.refresh();activity.refresh();if(tab!=='overview')resource.refresh();}
+  function refresh(){if(tab==='monitoring'){monitoring.refresh();return;}stats.refresh();activity.refresh();if(tab!=='overview')resource.refresh();}
   async function perform(task,message,{rethrow=false}={}){
     if(mutation.current)return;
     mutation.current=true;setBusy(true);setFeedback(null);
@@ -220,10 +223,11 @@ function AdminDashboard(){
         <Link to="/" className="ss-admin-back"><ArrowLeft size={16}/> Storefront</Link>
       </aside>
       <div className="ss-admin-content">
-        <header className="ss-admin-page-heading"><div><h1>{tab==='overview'?'Store overview':tab==='products'?'Inventory & products':'Customer orders'}</h1><p>{tab==='overview'?'Monitor store operations and recorded business performance.':tab==='products'?'Manage catalogue visibility, prices and stock.':'Review purchases and manage fulfillment.'}</p></div>
+        <header className="ss-admin-page-heading"><div><h1>{tab==='overview'?'Store overview':tab==='products'?'Inventory & products':tab==='monitoring'?'System monitoring':'Customer orders'}</h1><p>{tab==='overview'?'Monitor store operations and recorded business performance.':tab==='products'?'Manage catalogue visibility, prices and stock.':tab==='monitoring'?'Inspect API performance, dependencies and recent failures.':'Review purchases and manage fulfillment.'}</p></div>
           <div className="flex flex-wrap items-center gap-2"><Link className="ss-button ss-button--primary" to="/admin/flash-sales">Flash sales</Link><Button variant="secondary" disabled={busy||resource.status==='loading'} onClick={refresh}><RefreshCw size={17} className={resource.status==='loading'?'animate-spin':''}/> Refresh</Button></div></header>
         {feedback&&<Message type={feedback.type} onDismiss={()=>setFeedback(null)}>{feedback.message}</Message>}
         {tab==='overview'&&<ResourcePanel resource={stats} label="dashboard metrics">{data=><Overview stats={data} activity={activity} openOrders={openOrders} openInventory={openInventory}/>}</ResourcePanel>}
+        {tab==='monitoring'&&<ResourcePanel resource={monitoring} label="system monitoring">{data=><AdminMonitoring data={data}/>}</ResourcePanel>}
         {tab==='products'&&<>
           <Surface className="ss-admin-toolbar"><SearchForm value={searchDraft} setValue={setSearchDraft} disabled={busy} label="Search inventory" placeholder="Search name, category or ID" onSubmit={()=>{setSearch(searchDraft.trim());setProductPage(1);}}/>
             <div className="ss-admin-toolbar-actions"><div className="ss-admin-select"><label htmlFor="admin-stock">Stock</label><select id="admin-stock" value={stock} disabled={busy} onChange={e=>{setStock(e.target.value);setProductPage(1);}}>{STOCK_FILTERS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div><Button disabled={busy||inventory.status!=='ready'} onClick={()=>setModal({product:null})}><Plus size={19}/> Add product</Button></div>

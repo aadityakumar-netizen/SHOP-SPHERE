@@ -11,6 +11,10 @@ export const adminService = {
     return response.data;
   },
 
+  async getMonitoring({ signal } = {}) {
+    return (await api.get('/admin/monitoring', { signal })).data;
+  },
+
   async getBackgroundJobs({ signal } = {}) {
     return (await api.get('/admin/background-jobs', { signal })).data;
   },

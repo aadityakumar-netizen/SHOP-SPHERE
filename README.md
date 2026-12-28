@@ -638,3 +638,5 @@ Run the preview transport unit tests with `cd client && npm test` and the
 local isolated database/proxy integration tests with `cd server && npm run test:preview`.
 The integration test starts a temporary local replica set and simulates the
 Vercel service-identity boundary without contacting any hosted deployment.
+
+See [Monitoring & observability](docs/monitoring.md) for the admin-only operational dashboard and its sampling, retention and isolation limits.

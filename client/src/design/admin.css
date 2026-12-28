@@ -202,3 +202,32 @@
   .ss-admin-day-chart strong { text-align:right; }
   .ss-admin-day-bar { width:var(--ss-day-share);height:11px;max-width:none;border-radius:4px; }
 }
+
+/* System monitoring */
+.ss-monitor { display:grid;gap:18px;min-width:0; }
+.ss-monitor-meta { display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:rgb(var(--ss-muted)); }
+.ss-monitor-meta span:first-child { display:flex;align-items:center;gap:6px; }
+.ss-monitor-health-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px; }
+.ss-monitor-health .ss-badge { align-self:start; }
+.ss-monitor-section-heading { display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px; }
+.ss-monitor-section-heading h2 { font-size:19px;font-weight:700;color:rgb(var(--ss-navy)); }
+.ss-monitor-section-heading p { font-size:13px;color:rgb(var(--ss-muted)); }
+.ss-monitor-legend { display:flex;flex-wrap:wrap;gap:12px;font-size:12px;white-space:nowrap; }
+.ss-monitor-legend span { display:flex;align-items:center;gap:5px; }
+.ss-monitor-legend i { width:10px;height:10px;background:#0d9488;border-radius:3px; }
+.ss-monitor-legend span:last-child i { background:#be123c; }
+.ss-monitor-scroll { overflow-x:auto; }
+.ss-monitor-bars { display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:4px;min-width:460px;margin:8px 0 12px; }
+.ss-monitor-hour { display:grid;grid-template-rows:120px 22px;gap:6px;min-width:0; }
+.ss-monitor-bar-track { background:#f1f5f9;border-radius:5px;display:flex;flex-direction:column;justify-content:end;overflow:hidden; }
+.ss-monitor-bar { background:#0d9488;border-radius:5px 5px 0 0;display:flex;flex-direction:column;justify-content:end; }
+.ss-monitor-bar span { background:#be123c; }
+.ss-monitor-hour small { font-size:10px;color:rgb(var(--ss-muted));white-space:nowrap; }
+.ss-monitor-table { min-width:440px;font-variant-numeric:tabular-nums; }
+.ss-monitor-table th:first-child { width:31%; }
+.ss-monitor-incident { display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid rgb(var(--ss-line));padding:10px 0;font-size:13px; }
+.ss-monitor-incident small { color:rgb(var(--ss-muted));margin-left:auto; }
+.ss-monitor-empty { font-size:14px;color:rgb(var(--ss-muted));padding:12px 0; }
+@media(max-width:700px){ .ss-monitor-health-grid { grid-template-columns:1fr; } .ss-monitor-incident small { margin-left:0; } }
+
+.ss-monitor-hour:last-child small { justify-self:end; }
