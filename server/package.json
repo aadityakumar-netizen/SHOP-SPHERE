@@ -20,7 +20,8 @@
     "migrate:prices": "node scripts/updateProductPrices.js",
     "cancel:test-order": "node scripts/cancelTestOrder.js",
     "test:cache": "node --test tests/catalogueCache.test.js tests/catalogueCacheIntegration.test.js",
-    "test:jobs": "node --test tests/orderJobs.test.js"
+    "test:jobs": "node --test tests/orderJobs.test.js",
+    "test:ci": "node scripts/run-ci-tests.js"
   },
   "keywords": [
     "ecommerce",
