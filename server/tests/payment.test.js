@@ -30,9 +30,11 @@ async function runPaymentTests() {
   console.log('✓ 1. Customer authenticated successfully');
 
   // 2. Fetch sample product and create MongoDB order
-  const prodRes = await fetch(`${BASE_URL}/products?limit=1`);
+  const prodRes = await fetch(`${BASE_URL}/products?limit=20`);
   const prodData = await prodRes.json();
-  const product = prodData.products[0];
+  // Two separate orders use this product; catalogue order is not stable.
+  const product = prodData.products?.find(p => Number.isInteger(p.stock) && p.stock >= 2);
+  if (!product) throw new Error("Test setup: Catalogue needs a product with at least 2 units in stock");
 
   const orderRes = await fetch(`${BASE_URL}/orders`, {
     method: 'POST',
