@@ -58,6 +58,17 @@ test('catalogue HTTP integration: cache hits, fresh pricing and stock, auth, adm
   assert.equal((await search('headphons','&inStockOnly=true')).count,0);
   assert.equal((await search('headphons','&flashOnly=true')).cacheStatus,'bypass');
   const before=commands.length;
+  const customer=await User.create({name:'Monitor Customer',email:'monitor-customer@example.invalid',passwordHash:'fixture',role:'customer'});
+  assert.equal((await call('/admin/monitoring')).status,401);
+  assert.equal((await call('/admin/monitoring','GET',undefined,customer.generateAuthToken())).status,403);
+  const monitorResponse=await fetch(base+'/admin/monitoring',{headers:{authorization:'Bearer '+token}});
+  assert.equal(monitorResponse.status,200);
+  assert.equal(monitorResponse.headers.get('cache-control'),'private, no-store');
+  const monitor=await monitorResponse.json();
+  assert.equal(monitor.database.status,'reachable');
+  assert.equal(monitor.redis.status,'disabled');
+  assert.equal(monitor.queue.status,'disabled');
+  assert.equal(monitor.metrics,null);
   assert.equal((await call('/products?includeInactive=true')).status,401);
   assert.equal((await call('/products/'+item.id)).status,200);
   assert.equal(commands.length,before);

@@ -1,5 +1,7 @@
 import { launchSale, endSale } from '../controllers/flashSale.controller.js';
 import express from 'express';
+import rateLimit from 'express-rate-limit';
+import { getMonitoring } from '../controllers/monitoring.controller.js';
 import { getJobStatus, setupJobRecovery } from '../services/orderJobs.service.js';
 import {
   getAdminStats,
@@ -29,6 +31,9 @@ router.post('/background-jobs/recovery', async (req, res) => {
     res.json({ success: true });
   } catch { res.status(503).json({ message: 'Recovery setup unavailable. Try again later.' }); }
 });
+
+// Limit expensive telemetry reads; no automatic polling or public access.
+router.get('/monitoring', rateLimit({ windowMs: 60000, max: 12, standardHeaders: true, legacyHeaders: false }), getMonitoring);
 
 // Dashboard stats
 router.get('/stats', getAdminStats);

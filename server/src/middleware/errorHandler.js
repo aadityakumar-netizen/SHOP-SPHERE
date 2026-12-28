@@ -41,7 +41,7 @@ export const errorHandler = (err, req, res, next) => {
 
   // Log server errors for debugging
   if (statusCode >= 500) {
-    console.error(`[SERVER ERROR] ${req.method} ${req.originalUrl}:`, err);
+    console.error(JSON.stringify({ event: 'server.error', status: statusCode }));
   }
 
   res.status(statusCode).json({

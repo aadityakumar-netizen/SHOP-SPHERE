@@ -144,16 +144,12 @@ export const createRazorpayOrder = async (req, res, next) => {
         paymentOrder = initialization.order;
         razorpayOrderId = initialization.razorpayOrderId;
         console.log(
-          `[RAZORPAY SUCCESS] ${initialization.state} Test Order ${razorpayOrderId} (${paymentOrder.totalAmountPaise} paise)`
+          '[RAZORPAY SUCCESS] Test order initialized.'
         );
       } catch (sdkError) {
         const diagnostic = getSafeRazorpayErrorDetails(sdkError);
         console.error('[RAZORPAY SDK ERROR] Order initialization failed:', {
-          orderId: order._id.toString(),
-          statusCode: diagnostic.statusCode,
-          code: diagnostic.code || 'UNKNOWN_GATEWAY_ERROR',
-          description: diagnostic.description || 'No gateway description provided.',
-          reason: diagnostic.reason || 'No gateway reason provided.',
+          statusCode: Number.isInteger(diagnostic.statusCode) ? diagnostic.statusCode : null,
         });
         return res.status(502).json({
           success: false,
@@ -164,7 +160,7 @@ export const createRazorpayOrder = async (req, res, next) => {
     } else {
       // Deterministic test order identifier for local simulation when using placeholder credentials
       razorpayOrderId = `order_test_${order._id.toString().slice(-14)}`;
-      console.log(`[RAZORPAY TEST] Using local Test Mode order identifier: ${razorpayOrderId} (${order.totalAmountPaise} paise)`);
+      console.log('[RAZORPAY TEST] Local test order initialized.');
     }
 
     // The configured-gateway path persists the ID atomically with its lock.
@@ -258,7 +254,7 @@ export const verifyPayment = async (req, res, next) => {
 
     if (!isSignatureValid) {
       console.warn(
-        `[SECURITY ALERT] Invalid payment signature for order ${orderId} (Razorpay Order: ${razorpayOrderId})`
+        '[SECURITY ALERT] Invalid payment signature.'
       );
       return res.status(400).json({
         success: false,
@@ -319,13 +315,9 @@ export const logPaymentFailure = async (req, res, next) => {
   try {
     const {
       orderId,
-      razorpayOrderId,
       errorCode,
       errorDescription,
-      errorSource,
-      errorStep,
       errorReason,
-      razorpayPaymentId,
     } = req.body;
 
     if (!orderId || !mongoose.Types.ObjectId.isValid(orderId)) {
@@ -366,26 +358,12 @@ export const logPaymentFailure = async (req, res, next) => {
 
     const sanitizedCode = sanitize(errorCode) || 'PAYMENT_FAILED';
     const sanitizedDesc = sanitize(errorDescription) || 'Payment was declined or failed in the checkout gateway.';
-    const sanitizedSource = sanitize(errorSource) || 'gateway';
-    const sanitizedStep = sanitize(errorStep) || 'payment_execution';
     const sanitizedReason = sanitize(errorReason) || 'transaction_declined';
 
-    // Safe server-side diagnostic log (No secrets, no card numbers, no CVVs)
-    console.warn('===============================================================');
-    console.warn('  [RAZORPAY PAYMENT FAILURE DIAGNOSTIC LOG]');
-    console.warn(`  Timestamp       : ${new Date().toISOString()}`);
-    console.warn(`  Order ID (Mongo): ${order._id}`);
-    console.warn(`  Order Amount    : ${order.totalAmountPaise} paise (₹${(order.totalAmountPaise / 100).toFixed(2)})`);
-    console.warn(`  User ID         : ${req.user._id} (${req.user.email})`);
-    console.warn(`  Razorpay Order  : ${razorpayOrderId || order.razorpayOrderId || 'N/A'}`);
-    console.warn(`  Razorpay Payment: ${razorpayPaymentId || 'N/A'}`);
-    console.warn(`  Error Code      : ${sanitizedCode}`);
-    console.warn(`  Error Reason    : ${sanitizedReason}`);
-    console.warn(`  Error Source    : ${sanitizedSource}`);
-    console.warn(`  Error Step      : ${sanitizedStep}`);
-    console.warn(`  Description     : ${sanitizedDesc}`);
-    console.warn('===============================================================');
-
+    // Record only the fixed event flag; the monitoring middleware records
+    // the HTTP status and event type without any customer or provider IDs,
+    // free-text gateway descriptions, payment details or secrets.
+    res.locals.paymentFailureReported = true;
     // Generate sanitized, user-friendly error message based on code and reason
     let userMessage = 'Your payment could not be processed. Please check your card or UPI details and try again.';
     if (sanitizedCode === 'BAD_REQUEST_ERROR') {

@@ -57,7 +57,7 @@ test('existing storefront endpoints reach only the preview with the managed OIDC
     ['GET', '/health', true], ['POST', '/orders/validate-cart', true],
     ['POST', '/orders'], ['GET', '/orders/my'], ['GET', '/orders/' + orderId],
     ['PATCH', '/orders/' + orderId + '/cancel'],
-    ['GET', '/admin/stats'], ['GET', '/admin/orders'],
+    ['GET', '/admin/monitoring'], ['GET', '/admin/stats'], ['GET', '/admin/orders'],
     ['PATCH', '/admin/orders/' + orderId + '/status'],
     ['POST', '/products'], ['PATCH', '/products/' + productId], ['DELETE', '/products/' + productId],
     ['POST', '/payments/create-order'], ['POST', '/payments/verify'],
@@ -81,12 +81,13 @@ test('existing storefront endpoints reach only the preview with the managed OIDC
 
 test('store proxy blocks production, external configuration, missing runtime OIDC, cross-site and non-allowlisted requests', async t => {
   const upstream = setup(t);
-  for (const path of ['/payments/webhook', '/orders/' + orderId + '/retry-confirmation-email',
+  for (const path of ['/admin/monitoring', '/payments/webhook', '/orders/' + orderId + '/retry-confirmation-email',
     '/auth/register', '/products/../admin/stats', 'https://evil.invalid', '/recommendations/history']) {
     assert.equal((await call('POST', path)).code, 404);
   }
   assert.equal((await call('GET', '/health', { 'sec-fetch-site': 'cross-site' })).code, 403);
   assert.equal((await call('GET', '/orders/my', { authorization: undefined })).code, 401);
+  assert.equal((await call('GET', '/admin/monitoring', { authorization: undefined })).code, 401);
   assert.equal((await call('POST', '/orders')).code, 400);
   assert.equal((await call('POST', '/orders/validate-cart', { 'content-type': 'text/plain' }, 'x')).code, 415);
   assert.equal((await call('GET', '/health', { 'x-vercel-oidc-token': undefined })).code, 503);

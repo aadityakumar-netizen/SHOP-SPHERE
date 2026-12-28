@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import morgan from 'morgan';
+import requestMonitoring from './middleware/requestMonitoring.js';
 import rateLimit from 'express-rate-limit';
 import env from './config/env.js';
 import connectDB from './config/db.js';
@@ -17,6 +17,9 @@ const app = express();
 // Trust only that hop so express-rate-limit can use the client address, while
 // local development and arbitrary multi-proxy headers remain untrusted.
 app.set('trust proxy', process.env.VERCEL === '1' ? 1 : false);
+
+// Capture only fixed, non-sensitive route groups, including early HTTP failures.
+app.use(requestMonitoring);
 
 // Security HTTP headers
 app.use(helmet());
@@ -58,11 +61,6 @@ app.use(
     optionsSuccessStatus: 204,
   })
 );
-
-// HTTP request logging
-if (env.NODE_ENV !== 'test') {
-  app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
-}
 
 // Verify signed, size-limited QStash requests before parsing or connecting to DB.
 app.post(JOB_PATH, express.raw({ type: 'application/json', limit: '8kb' }), createJobReceiver({ connect: connectDB }));
