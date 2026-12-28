@@ -11,6 +11,18 @@
 
 **ShopSphere** helps shoppers assemble a tech kit within a budget and checks stock when they place an order. A shopper can retry checkout after losing a connection without reserving the items twice.
 
+## Continuous integration and delivery
+
+[![ShopSphere quality checks](https://github.com/aadityakumar-netizen/SHOP-SPHERE/actions/workflows/quality.yml/badge.svg)](https://github.com/aadityakumar-netizen/SHOP-SPHERE/actions/workflows/quality.yml)
+
+Automatic PR and main-branch checks run backend unit/integration tests, four
+isolated legacy HTTP regressions, frontend tests, and both Vite build modes.
+The single **ShopSphere CI gate** reports the combined result. Vercel remains
+connected to Git for preview and production deployments. See the
+[CI/CD guide](docs/ci-cd.md) for safe local reproduction, release verification,
+and the one-time GitHub branch protection setup to make passing checks
+mandatory before merging. CI does not use production credentials.
+
 ## Try the budget kit builder
 
 Open `/kit?budget=10000` in the storefront. Choose categories, change the spending limit, then lock a product or swap it for an alternative. The kit updates without a login. A budget below the cheapest possible combination shows the exact shortfall.

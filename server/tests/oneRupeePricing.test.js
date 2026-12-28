@@ -1,3 +1,4 @@
+import { legacyTestOrigin } from './legacyTestUrl.js';
 import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 import path from 'path';
@@ -7,7 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
-const BASE_URL = 'http://localhost:5000/api/v1';
+const BASE_URL = legacyTestOrigin() + '/api/v1';
 
 let passed = 0;
 let failed = 0;
@@ -52,7 +53,9 @@ async function runOneRupeePricingTest() {
   const allOneRupee = prodData.products.every((p) => p.pricePaise === 100);
   assert(allOneRupee, `Every active catalog product has pricePaise === 100 (Checked ${prodData.products.length} products)`);
 
-  const sampleProduct = prodData.products[0];
+  // Reserve one unit for the order and three more for the final cart check.
+  const sampleProduct = prodData.products.find(p => Number.isInteger(p.stock) && p.stock >= 4);
+  assert(sampleProduct, "Test setup: Catalogue has a product with at least 4 units in stock");
   console.log(`  Sample product: "${sampleProduct.name}" -> ${sampleProduct.pricePaise} paise (₹${(sampleProduct.pricePaise / 100).toFixed(2)})`);
 
   // 3. Cart Validation for 1 item at ₹1.00

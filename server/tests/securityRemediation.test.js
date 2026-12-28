@@ -1,3 +1,4 @@
+import { legacyTestOrigin } from './legacyTestUrl.js';
 import { spawnSync } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -146,7 +147,7 @@ report('JWT Token: Header explicitly pins algorithm to HS256', () => {
 // -------------------------------------------------------------
 console.log('\n[3. Strict CORS Origin Validation & Preflight Handling]');
 
-const baseUrl = `http://localhost:${env.PORT || 5000}`;
+const baseUrl = process.env.LEGACY_TEST_PORT ? legacyTestOrigin() : `http://localhost:${env.PORT || 5000}`;
 
 async function runCorsTests() {
   await asyncReport('CORS Allowed: Configured CLIENT_URL is permitted with credentials', async () => {
