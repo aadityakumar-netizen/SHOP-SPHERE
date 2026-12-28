@@ -11,6 +11,17 @@
 
 **ShopSphere** helps shoppers assemble a tech kit within a budget and checks stock when they place an order. A shopper can retry checkout after losing a connection without reserving the items twice.
 
+## Explore ShopSphere
+
+[**Live application**](https://shop-sphere-beryl-tau.vercel.app/) · [**System architecture**](docs/architecture.md) · [**Engineering interview guide**](docs/interview-guide.md)
+
+- [Design system](docs/design-system.md) — original responsive brand and reusable UI.
+- [CI/CD](docs/ci-cd.md) — automated tests, protected main and isolated previews.
+- [Monitoring and observability](docs/monitoring.md) — bounded admin-only operational metrics.
+- [Load testing](docs/load-testing.md) — reproducible benchmarks and query optimization.
+
+The hosted application uses Razorpay Test Mode. Benchmark measurements are from disposable, local test fixtures, not production traffic.
+
 ## Continuous integration and delivery
 
 [![ShopSphere quality checks](https://github.com/aadityakumar-netizen/SHOP-SPHERE/actions/workflows/quality.yml/badge.svg)](https://github.com/aadityakumar-netizen/SHOP-SPHERE/actions/workflows/quality.yml)
@@ -139,39 +150,24 @@ These are repeatable local correctness checks. They do not measure production th
 
 ## Architecture & Engineering Highlights
 
-```
-â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-â”‚                        SHOPSPHERE ARCHITECTURE                         â”‚
-â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+See the [complete system architecture](docs/architecture.md) for deployment, data model, checkout/payment, background jobs, security boundaries, and release flow.
 
-  [ React 18 + Vite + Tailwind Client ] (Port 5173)
-         â”‚
-         â”‚  1. Axios with JWT Bearer Interceptor
-         â–¼
-  [ Express.js REST API v1 ] (Port 5000)
-         â”‚  â”œâ”€â”€ Helmet (Security Headers)
-         â”‚  â”œâ”€â”€ CORS (Configured Origins)
-         â”‚  â”œâ”€â”€ Express Rate Limit (Auth: 30/15m, Payments: 60/15m)
-         â”‚  â”œâ”€â”€ express.json with rawBody verification capture
-         â”‚
-         â”œâ”€â”€â–º [ MongoDB Atlas / Local MongoDB ]
-         â”‚       â”œâ”€â”€ User (Bcrypt passwordHash, RBAC: customer | admin)
-         â”‚       â”œâ”€â”€ Product (Integer pricePaise, auto-slug, text index)
-         â”‚       â”œâ”€â”€ Order (Integer subtotal/shipping/total, items snapshot)
-         â”‚       â””â”€â”€ WebhookEvent (Deduplication eventId, audit trail)
-         â”‚
-         â”œâ”€â”€â–º [ Official Razorpay Node.js SDK (Test Mode) ]
-         â”‚       â”œâ”€â”€ Orders API (orders.create in integer paise)
-         â”‚       â””â”€â”€ HMAC-SHA256 Timing-Safe Signature Verification
-         â”‚
-         â””â”€â”€â–º [ Razorpay Webhook Ingestion ]
-                 â””â”€â”€ Verified against rawBody Buffer + Idempotent deduplication
+```mermaid
+flowchart LR
+    U["Shopper or admin"] --> F["React + Vite frontend"]
+    F --> A["Express REST API"]
+    A --> D[("MongoDB Atlas")]
+    A --> R[("Redis: metadata and telemetry")]
+    A <-->|"Test mode"| P["Razorpay"]
+    A --> Q["QStash"]
+    Q -->|"Signed callback"| A
+    A --> E["Resend"]
 ```
 
 ### 1. Financial Accuracy: Integer Paise Math
 JavaScript's `Number` is an IEEE 754 double-precision float (e.g., `0.1 + 0.2 === 0.30000000000000004`). In e-commerce payments, fractional paise or floating-point rounding discrepancies can cause payment gateways to reject orders or create accounting reconciliation errors.
 - **Rule**: All prices, subtotals, shipping fees, and totals are computed and stored as **whole integer paise** (`1 INR = 100 paise`).
-- Example: `â‚¹1,499.00` is strictly stored as `149900` paise.
+- Example: `₹1,499.00` is strictly stored as `149900` paise.
 - Currency display helpers (`formatCurrency`) divide by 100 only at the UI boundary.
 
 ### 2. Server-Authoritative Pricing
@@ -216,49 +212,40 @@ Order payment status (`pending`, `paid`, `failed`) is decoupled from order fulfi
 ## Project Structure
 
 ```text
-SHOP SPHERE/
-â”œâ”€â”€ client/                     # React 18, Vite, Tailwind CSS Frontend
-â”‚   â”œâ”€â”€ public/
-â”‚   â”‚   â””â”€â”€ vite.svg
-â”‚   â”œâ”€â”€ src/
-â”‚   â”‚   â”œâ”€â”€ components/         # Reusable UI elements (Navbar, Footer, HealthBadge, Cards, Modals)
-â”‚   â”‚   â”œâ”€â”€ context/            # Global state (AuthContext, CartContext)
-â”‚   â”‚   â”œâ”€â”€ layouts/            # Layout wrappers (RootLayout)
-â”‚   â”‚   â”œâ”€â”€ pages/              # Views (Home, Catalog, ProductDetails, Cart, Checkout, OrderHistory, Admin)
-â”‚   â”‚   â”œâ”€â”€ services/           # API services (api, authService, productService, orderService, adminService)
-â”‚   â”‚   â”œâ”€â”€ utils/              # Formatters (INR currency, dates)
-â”‚   â”‚   â”œâ”€â”€ App.jsx             # React Router hierarchy
-â”‚   â”‚   â”œâ”€â”€ index.css           # Tailwind CSS directives
-â”‚   â”‚   â””â”€â”€ main.jsx            # React root mount
-â”‚   â”œâ”€â”€ index.html              # Loads official Razorpay Checkout SDK
-â”‚   â”œâ”€â”€ package.json
-â”‚   â”œâ”€â”€ tailwind.config.js
-â”‚   â”œâ”€â”€ vite.config.js          # Vite config with API proxy to port 5000
-â”‚   â”œâ”€â”€ .env                    # Local environment variables
-â”‚   â””â”€â”€ .env.example
-â”œâ”€â”€ server/                     # Node.js, Express.js Backend
-â”‚   â”œâ”€â”€ scripts/
-â”‚   â”‚   â””â”€â”€ seed.js             # Realistic sample products & demo accounts seed script
-â”‚   â”œâ”€â”€ src/
-â”‚   â”‚   â”œâ”€â”€ config/             # DB (Atlas/Local), Env parsing, Razorpay SDK initialization
-â”‚   â”‚   â”œâ”€â”€ controllers/        # Controllers (auth, product, order, payment, admin)
-â”‚   â”‚   â”œâ”€â”€ middleware/         # Error handler, 404 handler, auth guards (requireAuth, requireAdmin)
-â”‚   â”‚   â”œâ”€â”€ models/             # Mongoose schemas (User, Product, Order, WebhookEvent)
-â”‚   â”‚   â”œâ”€â”€ routes/             # Versioned Express routes (/api/v1/...)
-â”‚   â”‚   â”œâ”€â”€ utils/              # JWT signing/verifying helpers
-â”‚   â”‚   â”œâ”€â”€ validators/         # Input validation schemas
-â”‚   â”‚   â”œâ”€â”€ app.js              # Express app with Helmet, CORS, Rate Limiters, rawBody capture
-â”‚   â”‚   â””â”€â”€ server.js           # Server entry point & graceful shutdown
-â”‚   â”œâ”€â”€ tests/
-â”‚   â”‚   â”œâ”€â”€ fullSuite.test.js   # 35-assertion comprehensive test suite
-â”‚   â”‚   â””â”€â”€ payment.test.js     # Dedicated payment & webhook verification test suite
-â”‚   â”œâ”€â”€ package.json
-â”‚   â”œâ”€â”€ .env                    # Server environment variables
-â”‚   â””â”€â”€ .env.example
-â”œâ”€â”€ ShopSphere_API_Collection.postman_collection.json # Ready-to-import Postman collection
-â”œâ”€â”€ package.json                # Root orchestration scripts
-â”œâ”€â”€ .gitignore                  # Git ignore rules
-â””â”€â”€ README.md
+SHOP-SPHERE/
+  .github/workflows/quality.yml   # CI checks and gate
+  client/
+    api/                        # Protected preview-only API proxies
+    lib/                        # Server-only preview transport
+    public/                     # Static assets
+    src/
+      components/               # Storefront and reusable UI
+      context/                  # Auth, cart and recommendation state
+      design/                   # Branding and design tokens
+      hooks/                    # Shared React behavior
+      layouts/                  # Layout wrappers
+      pages/                    # Route screens
+      services/                 # API clients
+      utils/                    # Kit optimizer, formatters and routing
+      App.jsx                   # Route hierarchy
+    tests/
+    vercel.json                 # SPA rewrites and asset caching
+  server/
+    scripts/                    # Seed, isolated regression and load runners
+    src/
+      config/                   # Environment and provider configuration
+      controllers/              # Request handlers
+      middleware/               # Authentication, monitoring and errors
+      models/                   # Mongoose schemas and indexes
+      routes/                   # Versioned REST endpoints
+      services/                 # Domain logic and provider adapters
+      validators/               # Input rules
+      utils/                    # Shared helpers
+      app.js                    # Express application
+      server.js                 # Server entry point
+    tests/
+  docs/                         # Architecture, operations and test evidence
+  README.md
 ```
 
 ---
@@ -594,7 +581,7 @@ npm --prefix client run build
 
 ### Current Limitations & Future Improvements
 
-- **Small catalog / sparse history:** With 17 seeded products (many sharing ₹1 test pricing), collaborative filtering naturally falls back to `related_fallback` until genuine multi-buyer orders accumulate.
+- **Small catalog / sparse history:** With a small catalogue and sparse eligible purchase history, collaborative filtering naturally falls back to `related_fallback` until sufficient multi-buyer orders accumulate.
 - **No precomputed offline batch matrix:** Item-to-item co-occurrence runs bounded aggregations on read. At 10k+ products, move to scheduled materialized item-similarity documents or Redis caching.
 - **No wishlist signal yet:** The `wishlist` weight slot is reserved in `config/recommendations.js` but inactive until a wishlist feature exists.
 - **Cross-instance cache coherence:** Micro-cache invalidation is per Vercel instance; global invalidation relies on authoritative MongoDB `personalizationEnabled` / `personalizationClearedAt` checks (or Redis pub/sub in a future iteration).
@@ -611,7 +598,7 @@ npm --prefix client run build
 For a full enterprise production release beyond the placement portfolio scope:
 1. **Live Mode Transition**: Replace Test Mode keys with Razorpay Live credentials and register a production webhook URL with SSL.
 2. **Image CDN Hosting**: Replace direct Unsplash URLs with Cloudinary, AWS S3, or Cloudflare Images for client image uploads.
-3. **Redis Caching**: Cache product catalogue listings and category queries in Redis with cache invalidation on product updates.
+3. **Larger-catalogue scaling**: Redis category and search-metadata caching is implemented. Consider indexed search, materialized similarity data and additional read caching only after measuring larger workloads; keep checkout pricing and inventory authoritative.
 4. **Email/SMS Notifications**: Resend provides transactional order-confirmation acceptance tracking; add Resend delivery webhooks and an SMS provider for delivery/bounce and shipping updates.
 5. **CSRF & Refresh Token Rotation**: Implement HTTP-only cookies with rotating refresh tokens for enhanced session security.
 
@@ -641,4 +628,6 @@ Vercel service-identity boundary without contacting any hosted deployment.
 
 See [Monitoring & observability](docs/monitoring.md) for the admin-only operational dashboard and its sampling, retention and isolation limits.
 
-Phase 18: [Load and performance testing](docs/load-testing.md) — reproducible isolated HTTP workload, cart-query optimization, measured results and the CI guardrail.
+[Load and performance testing](docs/load-testing.md) — reproducible isolated HTTP workload, cart-query optimization, measured results and the CI guardrail.
+
+[Architecture and engineering guide](docs/architecture.md) — system diagrams, invariants, operational limits and architecture decisions.
