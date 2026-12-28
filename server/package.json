@@ -18,7 +18,8 @@
     "test:preview": "node --test tests/previewDatabase.test.js tests/previewProxyIntegration.test.js",
     "benchmark:recommendations": "node scripts/benchmarkRecommendations.js",
     "migrate:prices": "node scripts/updateProductPrices.js",
-    "cancel:test-order": "node scripts/cancelTestOrder.js"
+    "cancel:test-order": "node scripts/cancelTestOrder.js",
+    "test:cache": "node --test tests/catalogueCache.test.js tests/catalogueCacheIntegration.test.js"
   },
   "keywords": [
     "ecommerce",
