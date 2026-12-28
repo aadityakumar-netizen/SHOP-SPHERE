@@ -11,6 +11,13 @@ export const adminService = {
     return response.data;
   },
 
+  async getBackgroundJobs({ signal } = {}) {
+    return (await api.get('/admin/background-jobs', { signal })).data;
+  },
+  async enableJobRecovery() {
+    return (await api.post('/admin/background-jobs/recovery', {})).data;
+  },
+
   /**
    * Fetch admin summary dashboard statistics
    */

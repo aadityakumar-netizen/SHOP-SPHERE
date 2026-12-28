@@ -209,6 +209,9 @@ const orderSchema = new mongoose.Schema(
 
     // Transactional email state is server-only. A leased send attempt makes
     // confirmation delivery safe across concurrent Vercel invocations.
+    // A transactional outbox marker, absent from pre-upgrade orders.
+    confirmationJobCreatedAt: { type: Date, select: false },
+    confirmationJobDeadline: { type: Date, select: false },
     confirmationEmailStatus: {
       type: String,
       enum: ['pending', 'sending', 'sent', 'failed'],
@@ -263,6 +266,10 @@ const orderSchema = new mongoose.Schema(
     toObject: { virtuals: true },
   }
 );
+
+// Scoped recovery query; no historical order is backfilled or queued.
+orderSchema.index({ confirmationJobDeadline: 1, confirmationEmailStatus: 1 },
+  { partialFilterExpression: { confirmationJobCreatedAt: { $exists: true } } });
 
 // Existing orders have no key and remain readable without a backfill.
 orderSchema.index(

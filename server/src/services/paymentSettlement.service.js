@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
 import Order from '../models/Order.js';
 import WebhookEvent from '../models/WebhookEvent.js';
+import { jobFields } from './orderJobConfig.js';
 
 // Both Checkout and webhooks call this after authentication. Check current
 // state in the write itself. A late capture only advances "placed" orders.
@@ -20,6 +21,7 @@ export async function settlePayment(order, paymentId, signature, session) {
       paymentStatus: 'paid',
       reservationExpiresAt: '$$REMOVE',
       paidAt: '$$NOW',
+      ...jobFields(),
       razorpayPaymentId: { $literal: paymentId },
       ...(signature && { razorpaySignature: { $literal: signature } }),
       orderStatus: { $cond: [{ $eq: ['$orderStatus', 'placed'] }, 'processing', '$orderStatus'] },

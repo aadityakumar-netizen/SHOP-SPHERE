@@ -1,7 +1,8 @@
 import mongoose from 'mongoose';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
-import { requestOrderConfirmationEmail } from '../services/orderConfirmation.service.js';
+import { submitOrderConfirmation } from '../services/orderJobs.service.js';
+import { jobConfig } from '../services/orderJobConfig.js';
 import { quoteProduct } from '../services/flashSale.service.js';
 import { changeStatus, releaseExpired, normalizeItems, placeOrder, shippingCost } from '../services/orderLifecycle.service.js';
 
@@ -87,9 +88,9 @@ export const createOrder = async (req, res, next) => {
   try {
     const { order, created } = await placeOrder(req.user._id, req.get('Idempotency-Key'), req.body);
     // Never contact the email provider inside a transaction retry.
-    if (created && order.paymentMethod === 'cod') {
+    if ((created || jobConfig()) && order.paymentMethod === 'cod') {
       try {
-        await requestOrderConfirmationEmail({
+        await submitOrderConfirmation({
           orderId: order._id.toString(),
           source: 'cod_order_created',
         });
@@ -144,7 +145,7 @@ export const retryOrderConfirmationEmail = async (req, res, next) => {
       });
     }
 
-    const emailResult = await requestOrderConfirmationEmail({
+    const emailResult = await submitOrderConfirmation({
       orderId: order._id.toString(),
       source: 'customer_retry',
     });
@@ -152,7 +153,8 @@ export const retryOrderConfirmationEmail = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       emailAccepted: emailResult.accepted,
-      message: emailResult.accepted
+      ...(emailResult.pending && { emailQueued: Boolean(emailResult.queued), emailPending: true }),
+      message: emailResult.pending ? 'Confirmation is pending in the background job system.' : emailResult.accepted
         ? 'Order confirmation has been accepted by the email provider.'
         : 'No new confirmation email was accepted. The order may be ineligible, already confirmed, or temporarily rate-limited for retry.',
     });

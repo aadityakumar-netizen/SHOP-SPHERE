@@ -19,7 +19,8 @@
     "benchmark:recommendations": "node scripts/benchmarkRecommendations.js",
     "migrate:prices": "node scripts/updateProductPrices.js",
     "cancel:test-order": "node scripts/cancelTestOrder.js",
-    "test:cache": "node --test tests/catalogueCache.test.js tests/catalogueCacheIntegration.test.js"
+    "test:cache": "node --test tests/catalogueCache.test.js tests/catalogueCacheIntegration.test.js",
+    "test:jobs": "node --test tests/orderJobs.test.js"
   },
   "keywords": [
     "ecommerce",
@@ -31,6 +32,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@upstash/qstash": "2.13.0",
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

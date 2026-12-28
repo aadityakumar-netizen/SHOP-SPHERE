@@ -9,6 +9,7 @@ const ROUTES = [
   { method: 'GET', path: /^\/orders\/(?:my|[a-f0-9]{24})$/i },
   { method: 'PATCH', path: /^\/orders\/[a-f0-9]{24}\/cancel$/i },
   { method: 'GET', path: /^\/admin\/stats$/ },
+  { method: 'GET', path: /^\/admin\/background-jobs$/ },
   { method: 'GET', path: /^\/admin\/orders$/, query: ['orderStatus', 'paymentStatus', 'page', 'limit'] },
   { method: 'PATCH', path: /^\/admin\/orders\/[a-f0-9]{24}\/status$/i },
   { method: 'GET', path: /^\/products$/, adminCatalog: true, query: ['category', 'search', 'page', 'sort', 'limit', 'inStockOnly'] },
