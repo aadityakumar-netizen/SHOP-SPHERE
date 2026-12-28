@@ -199,7 +199,7 @@ sequenceDiagram
     A->>D: Transaction: check replay, reprice, reserve, insert
     alt Invalid stock or changed expected price
         D-->>A: Reject / rollback
-        A-->>C: 409; refresh cart
+        A-->>C: 409 - refresh cart
     else Accepted order or matching replay
         D-->>A: Durable order
         A-->>C: Order result
