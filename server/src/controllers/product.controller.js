@@ -3,7 +3,35 @@ import { quoteProduct, noRunningSale } from '../services/flashSale.service.js';
 import { releaseExpired } from '../services/orderLifecycle.service.js';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
+import { catalogueCache, searchMetadata } from '../services/catalogueCache.service.js';
 import { SEARCH_CORPUS_LIMIT, rankProducts, escapeRegex, legacyLiteral } from '../services/intelligentSearch.service.js';
+
+
+const loadSearchRows = query => Product.find(query).select('_id name brand category tags description')
+  .limit(SEARCH_CORPUS_LIMIT + 1).lean();
+
+async function searchCandidates(query) {
+  // Flash campaigns are dynamic; their exact predicate is never cached.
+  if (query['flashSale.endsAt']) return { value: await loadSearchRows(query), status: 'bypass' };
+
+  const filtered = Boolean(query.category || query.stock);
+  const snapshot = await catalogueCache.read('search',
+    async () => searchMetadata(await loadSearchRows({ isActive: true })),
+    async () => null);
+  if (!snapshot.value || (filtered && snapshot.value.length > SEARCH_CORPUS_LIMIT)) {
+    return { value: await loadSearchRows(query), status: 'bypass' };
+  }
+  if (!filtered) return snapshot;
+
+  // Even autocomplete must rank only currently eligible products. Read IDs
+  // live, then join with cached public metadata, falling back for new IDs.
+  const ids = await Product.find(query).select('_id').limit(SEARCH_CORPUS_LIMIT + 1).lean();
+  const metadata = new Map(snapshot.value.map(row => [row._id, row]));
+  if (ids.length > SEARCH_CORPUS_LIMIT || ids.some(row => !metadata.has(String(row._id)))) {
+    return { value: await loadSearchRows(query), status: 'bypass' };
+  }
+  return { value: ids.map(row => metadata.get(String(row._id))), status: snapshot.status };
+}
 
 /**
  * @route   GET /api/v1/products
@@ -42,6 +70,7 @@ export const getProducts = async (req, res, next) => {
 
     const smart = req.query.searchMode === 'smart' && !includeInactive && Boolean(search?.trim());
     let rankedIds = null;
+    let cacheStatus = 'bypass';
     // Legacy clients retain literal substring search.
     if (!smart && search && search.trim() !== '') {
       const sanitizedSearch = escapeRegex(legacyLiteral(search.trim()));
@@ -63,8 +92,8 @@ export const getProducts = async (req, res, next) => {
     }
 
     if (smart) {
-      const candidates = await Product.find(query).select('_id name brand category tags description')
-        .limit(SEARCH_CORPUS_LIMIT + 1).lean();
+      const { value: candidates, status } = await searchCandidates(query);
+      cacheStatus = status;
       if (candidates.length > SEARCH_CORPUS_LIMIT) {
         return res.status(422).json({ success:false, message:'Choose a category to narrow your search.' });
       }
@@ -124,7 +153,7 @@ export const getProducts = async (req, res, next) => {
       currentPage: pageNum,
       limit: limitNum,
       serverTime: now,
-      ...(smart ? { searchEngine: 'smart-v1' } : {}),
+      ...(smart ? { searchEngine: 'smart-v1', cacheStatus } : {}),
       products: includeInactive ? products : products.map(p => quoteProduct(p, now)),
     });
   } catch (error) {
@@ -139,11 +168,13 @@ export const getProducts = async (req, res, next) => {
  */
 export const getCategories = async (req, res, next) => {
   try {
-    const categories = await Product.distinct('category', { isActive: true });
+    const { value: categories, status: cacheStatus } = await catalogueCache.read('categories',
+      () => Product.distinct('category', { isActive: true }));
     res.status(200).json({
       success: true,
       count: categories.length,
-      categories: categories.sort(),
+      categories: [...categories].sort(),
+      cacheStatus,
     });
   } catch (error) {
     next(error);
@@ -211,6 +242,7 @@ export const createProduct = async (req, res, next) => {
       rating: rating ? Number(rating) : 4.5,
     });
 
+    await catalogueCache.invalidate();
     res.status(201).json({
       success: true,
       message: 'Product created successfully',
@@ -325,6 +357,9 @@ export const updateProduct = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Product not found' });
     }
 
+    if (['name', 'description', 'category', 'isActive'].some(key => key in updateData)) {
+      await catalogueCache.invalidate();
+    }
     res.status(200).json({
       success: true,
       message: 'Product updated successfully',
@@ -367,6 +402,7 @@ export const deleteProduct = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Product not found' });
     }
 
+    await catalogueCache.invalidate();
     res.status(200).json({
       success: true,
       message: 'Product deleted successfully',

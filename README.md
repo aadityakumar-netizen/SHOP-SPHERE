@@ -27,9 +27,26 @@ On the personalized recommendations preview, same-origin functions relay catalog
 
 Use the top search bar or catalogue search field. Try a typo such as `headphons`, a synonym such as `earphones`, or a multi-word query such as `wireless headphones`. A query like `headphones under ₹3,000` in the top bar applies a strict price cap of ₹2,999.99; `up to ₹3,000` includes the boundary. Suggestions refresh after a short typing pause and support keyboard navigation. Recent searches are held only in the mounted storefront navbar and can be cleared.
 
-The [lexical ranker](server/src/services/intelligentSearch.service.js) builds weighted token postings over active product metadata, with title, brand, category, tags and description weights. It rewards exact phrases, then synonyms and prefixes, and uses bounded edit distance if there is no lexical match for a term. Each query term must match the product. Relevance order is deterministic; shoppers may still sort by price, rating, or name. The search uses the current database (including current sale pricing and stock), not a persistent search cache. Legacy API clients can continue to use literal substring search.
+The [lexical ranker](server/src/services/intelligentSearch.service.js) builds weighted token postings over active product metadata, with title, brand, category, tags and description weights. It rewards exact phrases, then synonyms and prefixes, and uses bounded edit distance if there is no lexical match for a term. Each query term must match the product. Relevance order is deterministic; shoppers may still sort by price, rating, or name. Search metadata may be cached in Redis; every returned product, price, stock quantity and active/sale filter is evaluated against the current database. Legacy API clients can continue to use literal substring search.
 
-This is a small-catalogue implementation, not a managed search cluster: at most 2,000 candidate products are ranked per request; when that bound is reached, narrow by category. Existing advanced price/rating filtering reads at most 500 matching products to avoid incomplete results. Preview frontends using the earlier isolated backend retain basic substring results until the backend supports `searchMode=smart`. No new environment variables, services or database migrations are needed.
+This is a small-catalogue implementation, not a managed search cluster: at most 2,000 candidate products are ranked per request; when that bound is reached, narrow by category. Existing advanced price/rating filtering reads at most 500 matching products to avoid incomplete results. Preview frontends using the earlier isolated backend retain basic substring results until the backend supports `searchMode=smart`. No database migrations are needed.
+
+## Redis catalogue cache
+
+The optional [Upstash Redis](https://upstash.com/docs/redis/features/restapi) integration shares public
+category lists (60-second TTL) and bounded search metadata (45-second TTL) across production
+backend instances. Connect the free Redis resource to the **backend, Production only**;
+Vercel injects `KV_REST_API_URL` and `KV_REST_API_TOKEN` (the Upstash REST variable names
+are also supported). Never put these secrets into client variables. Preview/local run
+without Redis; missing credentials, invalid cache data, timeouts or quota exhaustion
+fall back to MongoDB. The client always gets current prices, stock and campaign eligibility
+from MongoDB. No customer activity, session, order, payment, or personalized data is cached.
+Successful product creation, metadata changes and deletion rotate a shared cache generation
+to prevent older concurrent fills from becoming visible. If Redis is unavailable during
+invalidation, stale public metadata expires within its short TTL; checkout stays independent.
+Inspect `cacheStatus` on category and smart search responses: `hit`, `miss` (stored), or `bypass`.
+Run `npm --prefix server run test:cache` for isolated cache tests. No actual cloud credentials needed.
+
 
 ## Run a limited flash sale
 
