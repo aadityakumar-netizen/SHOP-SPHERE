@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Calendar, ChevronRight, LogOut, Mail, Package, RefreshCw, ShieldCheck, ShoppingBag, SlidersHorizontal, UserRound, Trash2, Layers } from 'lucide-react';
+import { ArrowRight, Calendar, ChevronRight, LogOut, Mail, Package, RefreshCw, ShieldCheck, ShoppingBag, SlidersHorizontal, UserRound, Trash2, Layers, Heart } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useRecommendations } from '../context/RecommendationContext';
 import { Badge, Button, Surface } from '../design/primitives';
@@ -58,6 +58,7 @@ function ProfileContent({user,isAdmin,logout}) {
         <Surface as="nav" className="ss-account-links" aria-label="Account shortcuts">
           <AccountShortcut icon={Package} title="Your orders" detail="Track and review purchases" path="/orders"/>
           <AccountShortcut icon={ShoppingBag} title="Browse products" detail="Discover your next upgrade" path="/products"/>
+          <AccountShortcut icon={Heart} title="Your wishlist" detail="Products saved for later" path="/wishlist"/>
           <AccountShortcut icon={Layers} title="Kit Builder" detail="Build a setup within budget" path="/kit"/>
           {isAdmin && <AccountShortcut icon={ShieldCheck} title="Admin dashboard" detail="Manage products and orders" path="/admin"/>}
         </Surface>

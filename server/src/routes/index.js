@@ -5,6 +5,7 @@ import authRouter from './auth.routes.js';
 import orderRouter from './order.routes.js';
 import paymentRouter from './payment.routes.js';
 import adminRouter from './admin.routes.js';
+import wishlistRouter from './wishlist.routes.js';
 import kitRouter from './kit.routes.js';
 import recommendationRouter from './recommendation.routes.js';
 
@@ -28,6 +29,9 @@ router.use('/payments', paymentRouter);
 // Admin dashboard & order fulfillment management
 router.use('/admin', adminRouter);
 
+// Account-owned saved products
+router.use('/wishlist', wishlistRouter);
+
 // Saved and community shopping kits
 router.use('/kits', kitRouter);
 
@@ -49,6 +53,7 @@ router.get('/', (req, res) => {
       admin: '/api/v1/admin',
       recommendations: '/api/v1/recommendations',
       kits: '/api/v1/kits',
+      wishlist: '/api/v1/wishlist',
     },
     phase: 'Phase 6: Order History, Admin Dashboard & Order Management Active',
   });

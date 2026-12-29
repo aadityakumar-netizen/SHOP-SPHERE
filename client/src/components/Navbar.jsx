@@ -1,6 +1,8 @@
+import '../design/wishlist.css';
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useWishlist } from '../context/WishlistContext';
 import { useCart } from '../context/CartContext';
 import { useOptionalRecommendations } from '../context/RecommendationContext';
 import productService from '../services/productService';
@@ -8,11 +10,12 @@ import { BrandLogo } from '../design/primitives';
 import { buildStoreSearch, parseShoppingQuery } from '../utils/storeNavigation';
 import { serverCatalogParams, DEFAULT_CATALOG_STATE } from '../utils/catalogDiscovery';
 import { formatCurrency } from '../utils/formatters';
-import { Layers, ShoppingBag, User, LogOut, Shield, ChevronDown, Search, Package, Menu, X, ArrowUpRight, Zap } from 'lucide-react';
+import { Layers, ShoppingBag, User, LogOut, Shield, ChevronDown, Search, Package, Menu, X, ArrowUpRight, Zap, Heart } from 'lucide-react';
 
 export default function Navbar() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { totalItemsCount } = useCart();
+  const wishlist = useWishlist();
   const recommendations = useOptionalRecommendations();
   const navigate = useNavigate();
   const location = useLocation();
@@ -139,6 +142,7 @@ export default function Navbar() {
       <div className="ss-nav-person"><strong>{user?.name || 'Your account'}</strong><span>{user?.email}</span></div>
       <Link to="/profile"><User size={17} /> Profile & settings</Link>
       <Link to="/orders"><Package size={17} /> My orders</Link>
+      <Link to="/wishlist"><Heart size={17}/> My wishlist</Link>
       {isAdmin && <Link to="/admin"><Shield size={17} /> Admin dashboard</Link>}
       <button type="button" className="ss-nav-signout" onClick={handleLogout}><LogOut size={17} /> Sign out</button>
     </>
@@ -207,6 +211,7 @@ export default function Navbar() {
             </button> : <Link to="/login" className="ss-nav-action"><User size={21} /><span>Sign in</span></Link>}
             {isAuthenticated && openPanel === 'account' && <div className="ss-nav-panel ss-nav-account-panel" id="ss-account-menu">{accountLinks()}</div>}
           </div>
+          <NavLink to="/wishlist" className="ss-nav-action ss-nav-wishlist" aria-label={`Wishlist, ${wishlist.items.length} saved products`}><Heart size={21}/><span>Wishlist</span>{wishlist.items.length>0 && <span className="ss-nav-wishlist-count">{wishlist.items.length}</span>}</NavLink>
           <Link to="/cart" className="ss-nav-cart" aria-label={`Cart, ${totalItemsCount} items`}><ShoppingBag size={21} /><span className="ss-nav-cart-label">Cart</span><span className="ss-nav-cart-count">{totalItemsCount}</span></Link>
           <button ref={mobileRef} type="button" className="ss-nav-mobile-toggle" aria-label={openPanel === 'mobile' ? 'Close navigation' : 'Open navigation'} aria-expanded={openPanel === 'mobile'} aria-controls={openPanel === 'mobile' ? 'ss-mobile-menu' : undefined} onClick={() => toggle('mobile')}>
             {openPanel === 'mobile' ? <X size={24} /> : <Menu size={24} />}

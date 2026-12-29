@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { MongoMemoryServer } from 'mongodb-memory-server-core';
+import mongoose from 'mongoose';
+
+test('private wishlist: authentication, isolation, current catalogue quotes, idempotency and concurrent cap', async t => {
+  const db = await MongoMemoryServer.create({ instance: { ip: '127.0.0.1', args: process.platform === 'win32' ? [] : ['--nounixsocket', '--setParameter', 'diagnosticDataCollectionEnabled=false'] } });
+  let server;
+  t.after(async () => { if (server) await new Promise(resolve => server.close(resolve)); await mongoose.disconnect(); await db.stop(); });
+  Object.assign(process.env, { NODE_ENV:'test', MONGODB_URI:db.getUri('wishlist_fixture'), JWT_SECRET:randomUUID(), VERCEL:'', VERCEL_ENV:'', RAZORPAY_KEY_ID:'', RAZORPAY_KEY_SECRET:'', RESEND_API_KEY:'' });
+  const { default: app } = await import('../src/app.js');
+  const { default: Wishlist } = await import('../src/models/Wishlist.js');
+  const { default: Product } = await import('../src/models/Product.js');
+  const { default: User } = await import('../src/models/User.js');
+  await mongoose.connect(process.env.MONGODB_URI);
+  await Promise.all([Wishlist.init(), Product.init(), User.init()]);
+  const owner = await User.create({ name:'Owner', email:'owner@example.invalid', passwordHash:'fixture' });
+  const other = await User.create({ name:'Other', email:'other@example.invalid', passwordHash:'fixture' });
+  const token = owner.generateAuthToken(), otherToken = other.generateAuthToken();
+  const product = (name, stock = 4) => Product.create({ name, description:'Fixture', category:'Electronics', pricePaise:100000, imageUrl:'/test.jpg', stock });
+  const [keyboard, mouse, speaker] = await Promise.all([product('Keyboard'), product('Mouse',0), product('Speaker')]);
+  server = app.listen(0,'127.0.0.1'); await once(server,'listening');
+  async function call(path = '', method = 'GET', auth, body) {
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/v1/wishlist' + path, { method, headers: { ...(auth ? {authorization:'Bearer '+auth} : {}), ...(body ? {'content-type':'application/json'} : {}) }, ...(body ? {body:JSON.stringify(body)} : {}) });
+    return { status:response.status, cache:response.headers.get('cache-control'), ...await response.json() };
+  }
+  const keyPath = '/' + keyboard.id;
+  for (const [path,method] of [['','GET'],[keyPath,'PUT'],[keyPath,'DELETE']]) assert.equal((await call(path,method)).status,401);
+  assert.equal((await call('/bad','PUT',token)).status,400);
+  assert.equal((await call('/bad','DELETE',token)).status,400);
+  assert.equal((await call('/'+new mongoose.Types.ObjectId(),'PUT',token)).status,404);
+  const blank = await call('','GET',token);
+  assert.deepEqual(blank.items,[]); assert.equal(blank.cache,'private, no-store');
+  const saves = await Promise.all(Array.from({length:6},()=>call(keyPath,'PUT',token,{owner:other.id})));
+  assert.ok(saves.every(r=>r.status===200));
+  assert.deepEqual((await call('','GET',token)).items.map(x=>x.productId),[keyboard.id]);
+  assert.deepEqual((await call('','GET',otherToken)).items,[]);
+  assert.equal((await call(keyPath,'DELETE',otherToken)).status,200);
+  assert.equal((await call('','GET',token)).items.length,1);
+  const out = await call('/'+mouse.id,'PUT',token);
+  assert.equal(out.items[0].product.stock,0);
+  await Product.updateOne({_id:keyboard.id},{$set:{pricePaise:120000,stock:3}});
+  let item=(await call('','GET',token)).items.find(x=>x.productId===keyboard.id);
+  assert.equal(item.product.pricePaise,120000); assert.equal(item.product.stock,3);
+  await Product.updateOne({_id:keyboard.id},{$set:{flashSale:{pricePaise:90000,limit:2,remaining:2,endsAt:new Date(Date.now()+60000)}}});
+  item=(await call('','GET',token)).items.find(x=>x.productId===keyboard.id);
+  assert.equal(item.product.pricePaise,90000); assert.equal(item.product.stock,2); assert.equal(item.product.flashSale.regularPricePaise,120000);
+  await Product.updateOne({_id:keyboard.id},{$set:{isActive:false}});
+  assert.equal((await call(keyPath,'PUT',token)).status,404);
+  assert.deepEqual((await call('','GET',token)).items.find(x=>x.productId===keyboard.id),{productId:keyboard.id,product:null});
+  for(let i=0;i<2;i++) assert.equal((await call(keyPath,'DELETE',token)).status,200);
+  await Product.deleteOne({_id:mouse.id});
+  assert.deepEqual((await call('','GET',token)).items,[{productId:mouse.id,product:null}]);
+  assert.deepEqual((await call('/'+mouse.id,'DELETE',token)).items,[]);
+  // Competing writes for the last slot must not overflow the limit.
+  const extra = await product('Headphones');
+  await Wishlist.updateOne({_id:owner.id},{$set:{productIds:Array.from({length:99},()=>new mongoose.Types.ObjectId())}});
+  const last = await Promise.all([speaker,extra].map(p=>call('/'+p.id,'PUT',token)));
+  assert.deepEqual(last.map(r=>r.status).sort(),[200,409]);
+  const full = await call('','GET',token); assert.equal(full.items.length,100);
+  const winner = full.items.find(x=>x.product)?.productId;
+  assert.equal((await call('/'+winner,'PUT',token)).status,200);
+  assert.equal((await call('','GET',token)).items.length,100);
+  assert.deepEqual((await call('','GET',otherToken)).items,[]);
+  assert.ok(!JSON.stringify(full).includes(owner.id));
+});

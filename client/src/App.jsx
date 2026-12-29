@@ -1,6 +1,7 @@
 import React, { lazy } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { WishlistProvider } from './context/WishlistContext';
 import { CartProvider } from './context/CartContext';
 import { RecommendationProvider } from './context/RecommendationContext';
 import RootLayout from './layouts/RootLayout';
@@ -16,6 +17,7 @@ const SharedKitPage = lazy(() => import('./pages/CustomKitPage').then(m => ({ de
 const KitPage = lazy(() => import('./pages/KitPage'));
 const CatalogPage = lazy(() => import('./pages/CatalogPage'));
 const ProductDetailsPage = lazy(() => import('./pages/ProductDetailsPage'));
+const WishlistPage = lazy(() => import('./pages/WishlistPage'));
 const CartPage = lazy(() => import('./pages/CartPage'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const OrderConfirmationPage = lazy(() => import('./pages/OrderConfirmationPage'));
@@ -31,6 +33,7 @@ export default function App() {
     <AuthProvider>
       <RecommendationProvider>
       <CartProvider>
+      <WishlistProvider>
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<RootLayout />}>
@@ -45,6 +48,7 @@ export default function App() {
               <Route path="products" element={<CatalogPage />} />
               <Route path="products/:id" element={<ProductDetailsPage />} />
               <Route path="cart" element={<CartPage />} />
+              <Route path="wishlist" element={<WishlistPage />} />
               <Route
                 path="checkout"
                 element={
@@ -91,6 +95,7 @@ export default function App() {
             </Route>
           </Routes>
         </BrowserRouter>
+      </WishlistProvider>
       </CartProvider>
       </RecommendationProvider>
     </AuthProvider>

@@ -3,6 +3,9 @@
 import { previewBackend, fetchPreviewJson, previewFailure } from '../lib/previewBackend.js';
 
 const ROUTES = [
+  { method: 'GET', path: /^\/wishlist$/ },
+  { method: 'PUT', path: /^\/wishlist\/[a-f0-9]{24}$/i },
+  { method: 'DELETE', path: /^\/wishlist\/[a-f0-9]{24}$/i },
   { method: 'GET', path: /^\/kits\/public$/, public: true, query: ['page'] },
   { method: 'GET', path: /^\/kits\/public\/[a-f0-9]{24}$/i, public: true },
   { method: 'GET', path: /^\/kits\/mine$/, query: ['page'] },

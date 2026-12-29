@@ -24,6 +24,7 @@ export default function Footer() {
             <Link to="/profile">Profile & settings</Link>
             <Link to="/orders">Orders</Link>
             <Link to="/cart">Shopping cart</Link>
+            <Link to="/wishlist">Wishlist</Link>
           </nav>
           <button type="button" className="ss-footer-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Back to top <ArrowUp size={17} /></button>
         </div>

@@ -4,6 +4,7 @@ import { ArrowUpRight, Zap } from 'lucide-react';
 import { countdown } from '../utils/flashSale';
 import { formatCurrency } from '../utils/formatters';
 import productService from '../services/productService';
+import WishlistButton from './WishlistButton';
 
 // One timer per list. Refresh on focus and at the closest deadline. Keep
 // polling while sold out because a cancelled reservation can free a unit.
@@ -102,7 +103,8 @@ export function FlashShelf({ onChange = () => {}, compact = false }) {
       {compact && <Link to="/flash-sales" className="inline-flex mt-2 items-center gap-1 text-teal-200 font-semibold text-sm">See all deals <ArrowUpRight size={15}/></Link>}
       <div className="mt-4 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))]">
         {items.map(p => (
-          <Link key={p._id} to={'/products/' + (p.slug || p._id)} className="group flex items-center gap-4 rounded-xl bg-white text-slate-950 p-3 sm:p-4 hover:ring-2 hover:ring-amber-400">
+          <article key={p._id} className="flex items-center gap-2 rounded-xl bg-white text-slate-950 p-3 sm:p-4">
+          <Link to={'/products/' + (p.slug || p._id)} className="group flex min-w-0 flex-1 items-center gap-3 rounded-lg hover:ring-2 hover:ring-amber-400">
             <img className="w-20 sm:w-32 aspect-square object-cover rounded-lg" alt="" src={p.imageUrl} />
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex items-start justify-between gap-2">
@@ -122,6 +124,8 @@ export function FlashShelf({ onChange = () => {}, compact = false }) {
               </div>
             </div>
           </Link>
+          <WishlistButton product={p}/>
+          </article>
         ))}
       </div>
     </section>

@@ -5,6 +5,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import productService from '../services/productService';
 import { useCart } from '../context/CartContext';
 import { formatCurrency } from '../utils/formatters';
+import WishlistButton from '../components/WishlistButton';
 import RecommendationSection from '../components/RecommendationSection';
 import recommendationService from '../services/recommendationService';
 import { useRecommendations } from '../context/RecommendationContext';
@@ -207,6 +208,7 @@ function ProductContent({ id }) {
               <button type="button" disabled={!canPurchase} className="ss-button ss-button--primary ss-detail-add" onClick={() => add(false)}><ShoppingCart size={20}/>{stock === 0 ? 'Unavailable' : 'Add to cart'}</button>
               <button type="button" disabled={!canPurchase} className="ss-button ss-button--secondary ss-detail-buy" onClick={() => add(true)}>Buy now <ArrowRight size={18}/></button>
             </div>
+            <WishlistButton product={product} variant="text"/>
             {inCart > 0 && <Link to="/cart" className="ss-detail-cart-link"><ShoppingBag size={17}/> View cart <ChevronRight size={17}/></Link>}
             {notice && <div className={`ss-detail-notice ${notice.error ? 'ss-detail-notice--error' : ''}`} role={notice.error ? 'alert' : 'status'}>{notice.error ? <AlertCircle size={18}/> : <Check size={18}/>}<span>{notice.text}</span></div>}
             <p className="ss-detail-checkout-note">Buy now adds this selection and opens checkout with your current cart. Price and availability are confirmed at checkout.</p>
