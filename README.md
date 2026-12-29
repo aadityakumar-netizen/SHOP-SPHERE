@@ -58,6 +58,15 @@ From the Smart Kit Builder, choose **Build manually**, or use **Customize, save 
 
 API routes under `/api/v1/kits`: `GET /public`, `GET /public/:id`, `GET /mine`, `GET/PATCH/DELETE /mine/:id`, and `POST /`. The two list endpoints accept `page`; writes are authenticated and use a validated payload of name, description, budgetPaise, productIds and isPublic. API tests run in the isolated backend CI suite.
 
+## Private account wishlist
+
+Tap the heart on a product card, product details or flash sale to save or remove a favourite. Signed-in shoppers can open **Wishlist** from the navigation or their profile. The list is stored in MongoDB, follows the account across devices and is not shared with other shoppers. Guests are prompted to sign in and returned to the shopping page.
+
+- Save up to 100 distinct products, including out-of-stock items. The page displays current catalogue prices, stock and active flash-sale offers; unavailable catalogue entries remain removable.
+- Add saved products to the existing cart without removing them from the wishlist. Checkout still validates inventory and prices.
+- Authenticated, non-cacheable API: `GET /api/v1/wishlist`, `PUT /api/v1/wishlist/:productId`, `DELETE /api/v1/wishlist/:productId`. Save and remove operations are idempotent; a unique account key and atomic array updates prevent duplicate saves and enforce the cap.
+- Price-drop notifications and wishlist-based recommendation signals are not enabled in this release.
+
 ## Try intelligent product search
 
 Use the top search bar or catalogue search field. Try a typo such as `headphons`, a synonym such as `earphones`, or a multi-word query such as `wireless headphones`. A query like `headphones under ₹3,000` in the top bar applies a strict price cap of ₹2,999.99; `up to ₹3,000` includes the boundary. Suggestions refresh after a short typing pause and support keyboard navigation. Recent searches are held only in the mounted storefront navbar and can be cleared.
@@ -499,7 +508,7 @@ sequenceDiagram
    - Handles missing optional fields (`brand`, `tags`, `attributes`) and identical demo prices (e.g. ₹1) cleanly with zero division-by-zero errors.
 
 2. **Behaviour Weighting & Recency Decay (`behaviour.service.js`):**
-   - Configurable default intent weights (`server/src/config/recommendations.js`): `view: +1`, `search: +2`, `wishlist: +3` *(reserved; no wishlist feature currently exists)*, `add_to_cart: +5`, `remove_from_cart: -2`, `purchase: +10`.
+   - Configurable default intent weights (`server/src/config/recommendations.js`): `view: +1`, `search: +2`, `wishlist: +3` *(reserved; wishlist events are not currently recorded for recommendations)*, `add_to_cart: +5`, `remove_from_cart: -2`, `purchase: +10`.
    - Exponential recency decay with a 14-day half-life: $w(t) = w_{\text{base}} \cdot e^{-\ln(2)\,\Delta t / t_{1/2}}$.
    - **Trusted purchase signals only:** Client-submitted `purchase` events return HTTP `400`. Purchase signals are derived strictly from backend `Order` documents matching `buildEligibleOrderFilter()`:
      - Included: paid, non-cancelled `razorpay` orders and non-cancelled, non-failed `cod` orders.
@@ -595,7 +604,7 @@ npm --prefix client run build
 
 - **Small catalog / sparse history:** With a small catalogue and sparse eligible purchase history, collaborative filtering naturally falls back to `related_fallback` until sufficient multi-buyer orders accumulate.
 - **No precomputed offline batch matrix:** Item-to-item co-occurrence runs bounded aggregations on read. At 10k+ products, move to scheduled materialized item-similarity documents or Redis caching.
-- **No wishlist signal yet:** The `wishlist` weight slot is reserved in `config/recommendations.js` but inactive until a wishlist feature exists.
+- **No wishlist signal yet:** The `wishlist` weight slot is reserved in `config/recommendations.js` but inactive until wishlist interaction tracking is enabled.
 - **Cross-instance cache coherence:** Micro-cache invalidation is per Vercel instance; global invalidation relies on authoritative MongoDB `personalizationEnabled` / `personalizationClearedAt` checks (or Redis pub/sub in a future iteration).
 
 ### Interview Talking Points (Recommendation Engine)

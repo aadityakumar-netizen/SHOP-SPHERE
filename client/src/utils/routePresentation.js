@@ -6,6 +6,7 @@ const titles = {
   '/kit/community': 'Explore kits',
   '/kit/mine': 'My kits',
   '/products': 'Browse products',
+  '/wishlist': 'My wishlist',
   '/cart': 'Shopping cart',
   '/checkout': 'Checkout',
   '/orders': 'Order history',

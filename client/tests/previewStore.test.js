@@ -54,6 +54,7 @@ test('browser preview routing overwrites a wrong or production base and blocks a
 test('existing storefront endpoints reach only the preview with the managed OIDC and correct application authorization', async t => {
   const upstream = setup(t);
   for (const [method, path, isPublic] of [
+    ['GET', '/wishlist'], ['PUT', '/wishlist/' + productId], ['DELETE', '/wishlist/' + productId],
     ['GET', '/health', true], ['POST', '/orders/validate-cart', true],
     ['POST', '/orders'], ['GET', '/orders/my'], ['GET', '/orders/' + orderId],
     ['PATCH', '/orders/' + orderId + '/cancel'],

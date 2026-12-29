@@ -130,5 +130,9 @@ test('redesign preview without branch API variable: catalog, categories, priced 
   assert.equal((await invoke(previewStore, 'GET', {path:'/kits/public/' + saved.kit.id})).kit.name,'Preview community kit');
   assert.equal((await invoke(previewStore, 'GET', {path:'/kits/mine/' + saved.kit.id},undefined,login.token)).kit.id,saved.kit.id);
   await invoke(previewStore,'DELETE',{path:'/kits/mine/' + saved.kit.id},undefined,login.token);
-  assert.equal(requests.callCount(), 18);
+  const wishPath = '/wishlist/' + products[0]._id;
+  assert.deepEqual((await invoke(previewStore, 'GET', {path:'/wishlist'}, undefined, login.token)).items, []);
+  assert.equal((await invoke(previewStore, 'PUT', {path:wishPath}, undefined, login.token)).items[0].productId, String(products[0]._id));
+  assert.deepEqual((await invoke(previewStore, 'DELETE', {path:wishPath}, undefined, login.token)).items, []);
+  assert.equal(requests.callCount(), 21);
 });

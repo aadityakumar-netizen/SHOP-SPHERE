@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Star, ShoppingCart, Check, ImageOff } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
 import { useCart } from '../context/CartContext';
+import WishlistButton from './WishlistButton';
 import { Surface, Badge } from '../design/primitives';
 
 export default function ProductCard({ product, recommendationReason = null, presentation = null }) {
@@ -47,7 +48,7 @@ export default function ProductCard({ product, recommendationReason = null, pres
         </div>
       </Link>
       <div className="ss-catalog-card-bottom">
-        <strong className="ss-catalog-card-price">{formatCurrency(product.pricePaise)}</strong>
+        <div className="ss-wishlist-price-row"><strong className="ss-catalog-card-price">{formatCurrency(product.pricePaise)}</strong><WishlistButton product={product}/></div>
         {product.flashSale?.remaining > 0 && <div className="col-span-full"><SaleLabel sale={product.flashSale}/></div>}
         <span className={`ss-catalog-card-stock ${isOutOfStock ? 'ss-catalog-card-stock--out' : isLowStock ? 'ss-catalog-card-stock--low' : ''}`}><i aria-hidden="true" />{isOutOfStock ? 'Out of stock' : isLowStock ? `Only ${product.stock} left` : 'In stock'}</span>
         <button type="button" onClick={handleAddToCart} disabled={isOutOfStock || atStockLimit} className="ss-button ss-button--primary ss-catalog-add" aria-label={`${isOutOfStock ? 'Out of stock' : atStockLimit ? 'Stock limit reached' : added ? 'Added to cart' : 'Add to cart'}: ${product.name}`}>
@@ -111,10 +112,10 @@ export default function ProductCard({ product, recommendationReason = null, pres
         )}
 
         {/* Price Display */}
-        <div className="flex items-baseline gap-1">
+        <div className="ss-wishlist-price-row">
           <span className="text-xl font-bold text-slate-900">
             {formatCurrency(product.pricePaise)}
-          </span>
+          </span><WishlistButton product={product}/>
         </div>
 
         <SaleLabel sale={product.flashSale}/>
