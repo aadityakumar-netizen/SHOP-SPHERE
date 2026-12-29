@@ -1,4 +1,5 @@
 import '../design/kit.css';
+import '../design/customKit.css';
 import { SaleLabel, useFlashRefresh } from "../components/FlashSale";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -165,6 +166,7 @@ export default function KitPage() {
         <p>Set your budget, choose your categories, and find the highest-rated combination that fits. Swap or lock your favourites to make it yours.</p></div>
       <Link className="ss-kit-browse" to="/products">Browse all products <ArrowRight size={17}/></Link>
     </header>
+    <nav className="ss-custom-nav" aria-label="Custom kit options"><Link to="/kit/studio">Build manually</Link><Link to="/kit/community">Explore kits &amp; templates</Link><Link to="/kit/mine">My kits</Link></nav>
     {!catalog ? <Surface className="ss-kit-load" role={loadState === 'error' ? 'alert' : 'status'}>
       {loadState === 'error' ? <><AlertCircle size={30}/><h2>We couldn’t load current prices.</h2><p>Try again to check the latest catalogue and stock.</p><Button onClick={() => refresh(true)}>Try again</Button></> :
         <><RefreshCw size={28} className="animate-spin"/><h2>Checking prices and stock…</h2></>}
@@ -218,6 +220,7 @@ export default function KitPage() {
               onPin={p => setPin(product.category,p)} onSwap={() => setExpanded(expanded === product.category ? null : product.category)}
               alternatives={choices.filter(p => p.category===product.category && p._id!==product._id)}
               estimate={p => buildKit(choices,categories,budget,new Map(pins).set(p.category,p._id))}/>)}</ul>
+              <div className="ss-custom-nav" style={{margin:'12px 20px'}}><Link to="/kit/studio" state={{picks: kit.items.map(product => ({productId:product._id,name:product.name})),amount}}>Customize, save or share this kit <ArrowRight size={15} style={{display:'inline'}}/></Link></div>
               <div className="ss-kit-cart"><p><LockKeyhole size={17}/> Lock items to keep them when your budget changes. Prices and stock are rechecked before adding.</p><Button onClick={handleAdd} disabled={locked || loadState !== 'ready'}><ShoppingCart size={19}/>{checking ? 'Checking stock…' : 'Add kit to cart'}</Button></div></>
               : <div className="ss-kit-empty"><Layers size={34}/><h3>Adjust your preferences</h3><p>Your available combination will appear here.</p></div>}
           </fieldset>

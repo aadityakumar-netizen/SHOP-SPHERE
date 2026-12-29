@@ -1,7 +1,7 @@
 // Only accept in-app return paths from protected routes, never external redirects.
 export function accountReturnPath(from) {
   const path = from?.pathname;
-  if (typeof path !== 'string' || !/^\/(?:profile|checkout|orders(?:\/[a-f0-9]{24})?|admin)\/?$/i.test(path)) return '/profile';
+  if (typeof path !== 'string' || !/^\/(?:profile|checkout|orders(?:\/[a-f0-9]{24})?|admin|kit\/(?:studio|mine))\/?$/i.test(path)) return '/profile';
   const search = typeof from.search === 'string' && from.search.startsWith('?') ? from.search : '';
   const hash = typeof from.hash === 'string' && from.hash.startsWith('#') ? from.hash : '';
   return path + search + hash;

@@ -46,6 +46,18 @@ Run `npm --prefix client ci` followed by `npm --prefix client test`. The suite c
 
 On the personalized recommendations preview, same-origin functions relay catalog, sign-in, registration, session checks and recommendation requests to the isolated preview backend. Production uses the existing API directly.
 
+## Create and share custom kits
+
+From the Smart Kit Builder, choose **Build manually**, or use **Customize, save or share this kit** to transfer the optimized selection into the custom editor. Add up to 20 distinct catalog products (multiple products in the same category are allowed), set a budget, and save to your account.
+
+- **Explore kits** (`/kit/community`) offers three editable use-case templates and paginated community kits. Templates select actual available catalogue products and explain missing product types.
+- **My kits** (`/kit/mine`) is authenticated. Rename, edit, publish, unpublish or delete your own kits.
+- Kits are private by default. Publishing creates a public link at `/kit/shared/:id`; anyone can view it or customize an independent, private copy. Unpublishing or deleting disables the original shared link.
+- Store product IDs and catalogue name snapshots, not client-entered prices or stock. Current prices are loaded from the catalogue; missing and out-of-stock products are marked. Adding a kit to the cart confirms the exact items and prices again without reserving inventory.
+- The MongoDB `Kit` collection has owner/update and public/update indexes. Owner-only queries are scoped to the authenticated user. Public responses do not expose account IDs, emails or credentials. Existing products, order documents and payments need no migration.
+
+API routes under `/api/v1/kits`: `GET /public`, `GET /public/:id`, `GET /mine`, `GET/PATCH/DELETE /mine/:id`, and `POST /`. The two list endpoints accept `page`; writes are authenticated and use a validated payload of name, description, budgetPaise, productIds and isPublic. API tests run in the isolated backend CI suite.
+
 ## Try intelligent product search
 
 Use the top search bar or catalogue search field. Try a typo such as `headphons`, a synonym such as `earphones`, or a multi-word query such as `wireless headphones`. A query like `headphones under ₹3,000` in the top bar applies a strict price cap of ₹2,999.99; `up to ₹3,000` includes the boundary. Suggestions refresh after a short typing pause and support keyboard navigation. Recent searches are held only in the mounted storefront navbar and can be cleared.

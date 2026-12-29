@@ -5,6 +5,7 @@ import authRouter from './auth.routes.js';
 import orderRouter from './order.routes.js';
 import paymentRouter from './payment.routes.js';
 import adminRouter from './admin.routes.js';
+import kitRouter from './kit.routes.js';
 import recommendationRouter from './recommendation.routes.js';
 
 const router = express.Router();
@@ -27,6 +28,9 @@ router.use('/payments', paymentRouter);
 // Admin dashboard & order fulfillment management
 router.use('/admin', adminRouter);
 
+// Saved and community shopping kits
+router.use('/kits', kitRouter);
+
 // Personalized product recommendation engine
 router.use('/recommendations', recommendationRouter);
 
@@ -44,6 +48,7 @@ router.get('/', (req, res) => {
       payments: '/api/v1/payments',
       admin: '/api/v1/admin',
       recommendations: '/api/v1/recommendations',
+      kits: '/api/v1/kits',
     },
     phase: 'Phase 6: Order History, Admin Dashboard & Order Management Active',
   });
