@@ -123,5 +123,12 @@ test('redesign preview without branch API variable: catalog, categories, priced 
   await invoke(previewStore, 'POST', { path: '/orders/validate-cart' },
     { items: kit.items.map(item => ({ productId: item._id, quantity: 1 })) });
   await invoke(previewStore, 'GET', { path: '/orders/my' }, undefined, login.token);
-  assert.equal(requests.callCount(), 13);
+  const saved = await invoke(previewStore, 'POST', { path: '/kits' }, {
+    name:'Preview community kit', budgetPaise:500000, productIds:kit.items.map(item=>item._id), isPublic:true,
+  }, login.token);
+  assert.equal((await invoke(previewStore, 'GET', {path:'/kits/public',page:'1'})).kits[0].id,saved.kit.id);
+  assert.equal((await invoke(previewStore, 'GET', {path:'/kits/public/' + saved.kit.id})).kit.name,'Preview community kit');
+  assert.equal((await invoke(previewStore, 'GET', {path:'/kits/mine/' + saved.kit.id},undefined,login.token)).kit.id,saved.kit.id);
+  await invoke(previewStore,'DELETE',{path:'/kits/mine/' + saved.kit.id},undefined,login.token);
+  assert.equal(requests.callCount(), 18);
 });

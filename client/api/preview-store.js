@@ -3,6 +3,13 @@
 import { previewBackend, fetchPreviewJson, previewFailure } from '../lib/previewBackend.js';
 
 const ROUTES = [
+  { method: 'GET', path: /^\/kits\/public$/, public: true, query: ['page'] },
+  { method: 'GET', path: /^\/kits\/public\/[a-f0-9]{24}$/i, public: true },
+  { method: 'GET', path: /^\/kits\/mine$/, query: ['page'] },
+  { method: 'GET', path: /^\/kits\/mine\/[a-f0-9]{24}$/i },
+  { method: 'POST', path: /^\/kits$/ },
+  { method: 'PATCH', path: /^\/kits\/mine\/[a-f0-9]{24}$/i },
+  { method: 'DELETE', path: /^\/kits\/mine\/[a-f0-9]{24}$/i },
   { method: 'GET', path: /^\/health$/, public: true },
   { method: 'POST', path: /^\/orders\/validate-cart$/, public: true },
   { method: 'POST', path: /^\/orders$/, idempotency: true },
