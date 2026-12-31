@@ -652,3 +652,10 @@ See [Monitoring & observability](docs/monitoring.md) for the admin-only operatio
 [Load and performance testing](docs/load-testing.md) — reproducible isolated HTTP workload, cart-query optimization, measured results and the CI guardrail.
 
 [Architecture and engineering guide](docs/architecture.md) — system diagrams, invariants, operational limits and architecture decisions.
+
+
+## Author and copyright
+
+Designed and developed by **[Aditya Kumar](https://aditya-portfolio-six-silk.vercel.app/)** ([GitHub](https://github.com/aadityakumar-netizen)).
+
+Copyright © 2026 Aditya Kumar for original contributions to ShopSphere. See [COPYRIGHT.md](COPYRIGHT.md) for attribution and third-party notices. Existing license terms are unchanged.

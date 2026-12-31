@@ -31,7 +31,7 @@
     "express",
     "mongodb"
   ],
-  "author": "",
+  "author": "Aditya Kumar (https://aditya-portfolio-six-silk.vercel.app/)",
   "license": "ISC",
   "dependencies": {
     "@upstash/qstash": "2.13.0",

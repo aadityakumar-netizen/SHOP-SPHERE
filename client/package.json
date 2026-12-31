@@ -1,6 +1,7 @@
 {
   "name": "shopsphere-client",
   "private": true,
+  "author": "Aditya Kumar (https://aditya-portfolio-six-silk.vercel.app/)",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
