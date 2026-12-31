@@ -170,6 +170,9 @@
 .ss-footer-top:hover { background: rgb(var(--ss-navy-raised)); }
 .ss-footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 18px 0; border-top: 1px solid #34465b; font-size: 12px; color: #bac7d4; }
 .ss-footer-bottom span { display: inline-flex; align-items: center; gap: 6px; }
+.ss-footer-credit { margin: 0; line-height: 1.65; }
+.ss-footer-credit a { color: rgb(var(--ss-brand-300)); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.ss-footer-credit a:hover { color: white; }
 @media(max-width: 850px) { .ss-footer-main { grid-template-columns: 1fr 1fr; gap: 24px; padding: 32px 0; } .ss-footer-brand { grid-column: 1/-1; } .ss-footer-top { justify-self: start; } }
 
 /* Search stays anchored under the existing responsive header. */
