@@ -25,12 +25,13 @@ export default function Footer() {
             <Link to="/orders">Orders</Link>
             <Link to="/cart">Shopping cart</Link>
             <Link to="/wishlist">Wishlist</Link>
+            <a href="/privacy.html">Privacy &amp; data</a>
           </nav>
           <button type="button" className="ss-footer-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Back to top <ArrowUp size={17} /></button>
         </div>
         <div className="ss-footer-bottom">
           <p className="ss-footer-credit">© 2026 ShopSphere · Designed &amp; Developed by <a href="https://aditya-portfolio-six-silk.vercel.app/" target="_blank" rel="noopener noreferrer">Aditya Kumar</a></p>
-          <span><ShieldCheck size={15} /> Razorpay test mode</span>
+          <span><ShieldCheck size={15} /> Demo storefront · Razorpay test mode</span>
         </div>
       </div>
     </footer>

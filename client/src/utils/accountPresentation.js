@@ -12,9 +12,10 @@ export function validateAccountForm({ name, email, password, confirmPassword }, 
   if (registering && (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 60)) {
     errors.name = 'Enter a name between 2 and 60 characters.';
   }
-  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Enter a valid email address.';
+  if (typeof email !== 'string' || email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Enter a valid email address.';
   if (typeof password !== 'string' || !password.length) errors.password = 'Enter your password.';
   else if (registering && password.length < 6) errors.password = 'Use at least 6 characters.';
+  else if (new TextEncoder().encode(password).length > (registering ? 72 : 1024)) errors.password = registering ? 'Use at most 72 UTF-8 bytes.' : 'Password is too long.';
   if (registering && confirmPassword !== password) errors.confirmPassword = 'Passwords do not match.';
   return errors;
 }

@@ -4,19 +4,19 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Validate registration request body
  */
 export const validateRegisterInput = (req, res, next) => {
-  const { name, email, password } = req.body;
+  const { name, email, password } = req.body || {};
   const errors = [];
 
-  if (!name || typeof name !== 'string' || name.trim().length < 2) {
-    errors.push('Full name is required and must be at least 2 characters long.');
+  if (!name || typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 60) {
+    errors.push('Full name must contain 2 to 60 characters.');
   }
 
-  if (!email || typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
+  if (!email || typeof email !== 'string' || email.trim().length > 254 || !EMAIL_REGEX.test(email.trim())) {
     errors.push('A valid email address is required.');
   }
 
-  if (!password || typeof password !== 'string' || password.length < 6) {
-    errors.push('Password is required and must be at least 6 characters long.');
+  if (!password || typeof password !== 'string' || password.length < 6 || Buffer.byteLength(password, 'utf8') > 72) {
+    errors.push('Password must contain at least 6 characters and at most 72 UTF-8 bytes.');
   }
 
   if (errors.length > 0) {
@@ -38,14 +38,14 @@ export const validateRegisterInput = (req, res, next) => {
  * Validate login request body
  */
 export const validateLoginInput = (req, res, next) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
   const errors = [];
 
-  if (!email || typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
+  if (!email || typeof email !== 'string' || email.trim().length > 254 || !EMAIL_REGEX.test(email.trim())) {
     errors.push('A valid email address is required.');
   }
 
-  if (!password || typeof password !== 'string' || password.length === 0) {
+  if (!password || typeof password !== 'string' || password.length === 0 || Buffer.byteLength(password, 'utf8') > 1024) {
     errors.push('Password is required.');
   }
 
