@@ -101,6 +101,7 @@ export default function CheckoutPage(){
   return <div className="ss-purchase-page ss-checkout-page">
     <nav className="ss-purchase-crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><ChevronRight size={15}/><Link to="/cart">Cart</Link><ChevronRight size={15}/><span aria-current="page">Checkout</span></nav>
     <div className="ss-purchase-page-heading"><div><h1>Checkout</h1><p>Confirm your delivery details, payment method and order total.</p></div><Link to="/cart" className="ss-purchase-text-button"><ArrowLeft size={17}/> Back to cart</Link></div>
+    <div className="ss-purchase-attempt" role="note"><AlertCircle size={20} aria-hidden="true"/><div><strong>Demo storefront</strong><p>Use sample delivery details and test payment data only. This project does not promise real delivery; orders may still be saved.</p></div></div>
     {previousAttempt&&<div className="ss-purchase-attempt"><AlertCircle size={20}/><div><strong>Retrying an existing checkout</strong><p>{retryLocked?'The delivery and payment details are locked to the previous request.':'Use the same delivery details and payment method as your original attempt.'} Check your orders if you are unsure whether it went through.</p><Link to="/orders" className="ss-purchase-text-button">View my orders <ArrowRight size={15}/></Link></div></div>}
     <div className="ss-purchase-layout">
       <form id="checkout-form" className="ss-checkout-form" noValidate onSubmit={handleSubmit}>
@@ -132,7 +133,7 @@ export default function CheckoutPage(){
         {!ready&&!previousAttempt&&check.status==='ready'&&<p className="ss-purchase-summary-note">Return to your cart to resolve availability issues.</p>}
         {error&&<div className="ss-purchase-submit-error" role="alert"><AlertCircle size={19}/><span>{error}</span></div>}
         <button type="submit" form="checkout-form" disabled={loading||(!previousAttempt&&!ready)||!checkoutKey} className="ss-button ss-button--primary ss-purchase-cta">{loading?<><Loader2 size={19} className="animate-spin"/> Placing order…</>:<><Lock size={17}/>{action}</>}</button>
-        <p className="ss-purchase-summary-note">By placing your order, you agree to ShopSphere's privacy notice and conditions of use.</p>
+        <p className="ss-purchase-summary-note">Review the <a href="/privacy.html" className="underline">privacy &amp; data information</a> before submitting an order.</p>
       </PurchaseSummary>
     </div>
   </div>;

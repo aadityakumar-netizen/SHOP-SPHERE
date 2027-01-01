@@ -20,7 +20,7 @@
 - [Monitoring and observability](docs/monitoring.md) — bounded admin-only operational metrics.
 - [Load testing](docs/load-testing.md) — reproducible benchmarks and query optimization.
 
-The hosted application uses Razorpay Test Mode. Benchmark measurements are from disposable, local test fixtures, not production traffic.
+The hosted application is a portfolio/demo storefront using Razorpay Test Mode. Use sample delivery details and test payment data only. Orders may still be recorded in the database; no real fulfilment is promised. Benchmark measurements are from disposable, local test fixtures, not production traffic.
 
 ## Continuous integration and delivery
 
@@ -44,7 +44,7 @@ The dynamic program retains the cheapest partial kit per rating sum. With rating
 
 Run `npm --prefix client ci` followed by `npm --prefix client test`. The suite compares the optimizer with exhaustive search on 300 deterministic small catalogs and checks inventory changes and exact price boundaries.
 
-On the personalized recommendations preview, same-origin functions relay catalog, sign-in, registration, session checks and recommendation requests to the isolated preview backend. Production uses the existing API directly.
+Protected branch previews relay catalogue, sign-in, registration, session and recommendation requests through same-origin functions to their isolated preview backend. The live storefront uses the production API directly.
 
 ## Create and share custom kits
 
@@ -659,3 +659,7 @@ See [Monitoring & observability](docs/monitoring.md) for the admin-only operatio
 Designed and developed by **[Aditya Kumar](https://aditya-portfolio-six-silk.vercel.app/)** ([GitHub](https://github.com/aadityakumar-netizen)).
 
 Copyright © 2026 Aditya Kumar for original contributions to ShopSphere. See [COPYRIGHT.md](COPYRIGHT.md) for attribution and third-party notices. Existing license terms are unchanged.
+
+## Privacy and responsible disclosure
+
+[Privacy & data information](https://shop-sphere-beryl-tau.vercel.app/privacy.html) · [Security reporting](SECURITY.md)

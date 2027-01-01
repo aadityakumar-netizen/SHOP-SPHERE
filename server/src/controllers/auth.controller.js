@@ -1,4 +1,8 @@
 import User from '../models/User.js';
+import bcrypt from 'bcryptjs';
+
+// Fixed dummy hash at the same cost as new accounts; never grants access.
+const DUMMY_HASH = '$2b$12$yUvdzGgaCLv/Ch7UsYs1cOGJmgwf2ZlS793pOkzz.tnGOCvcKAKrC';
 
 /**
  * @route   POST /api/v1/auth/register
@@ -45,6 +49,7 @@ export const register = async (req, res, next) => {
       },
     });
   } catch (error) {
+    if (error?.code === 11000) return res.status(409).json({ success: false, message: 'An account with this email address already exists. Please log in.' });
     next(error);
   }
 };
@@ -63,6 +68,7 @@ export const login = async (req, res, next) => {
 
     // Generic error to prevent email enumeration
     if (!user) {
+      await bcrypt.compare(password, DUMMY_HASH);
       return res.status(401).json({
         success: false,
         message: 'Invalid email address or password.',
